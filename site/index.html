@@ -67,6 +67,7 @@
 
 <main id="main">
   <section class="hero" id="top">
+    <canvas class="dots" data-dots aria-hidden="true"></canvas>
     <div class="hero__text">
       <div class="hero__head">
       <h1 class="hero__hello" data-i18n="hero.hello" data-dual><span lang="en">Hi, I'm Burak Çevik.</span><span lang="tr">Merhaba, ben Burak Çevik.</span></h1>
@@ -278,9 +279,11 @@
       <div class="contact__direct">
         <a class="btn btn--solid" data-booking data-ev="booking" href="#" target="_blank" rel="noopener" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span data-i18n="contact.book">Book a call</span></a>
         <button class="btn btn--ghost" type="button" data-action="copy-email"><span>hello@burak.pm</span><span class="sr" data-i18n="contact.copy">Copy address</span></button>
-        <a class="link" data-ev="linkedin" href="https://linkedin.com/in/bcvk" rel="me noopener" target="_blank">LinkedIn</a>
-        <a class="link" data-ev="github" href="https://github.com/bcvk" rel="me noopener" target="_blank">GitHub</a>
-        <button class="link" type="button" data-action="vcard" data-i18n="contact.vcard">Add me to contacts</button>
+        <div class="contact__links">
+          <a class="link link--out" data-ev="linkedin" href="https://linkedin.com/in/bcvk" rel="me noopener" target="_blank">LinkedIn</a>
+          <a class="link link--out" data-ev="github" href="https://github.com/bcvk" rel="me noopener" target="_blank">GitHub</a>
+          <button class="link" type="button" data-action="vcard" data-i18n="contact.vcard">Add me to contacts</button>
+        </div>
       </div>
     </div>
     <form class="composer" data-composer novalidate>

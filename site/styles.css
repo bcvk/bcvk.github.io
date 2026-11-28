@@ -53,6 +53,8 @@
   --gutter: clamp(16px, 4vw, 48px);
   --max: 1240px;
   --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -618,6 +620,88 @@ dialog::backdrop { background: rgba(10, 12, 24, .45); backdrop-filter: blur(4px)
 /* reveals: only the facts strip and bento get a one time entrance */
 .js .facts .fact, .js .bento .card { opacity: 0; transform: translateY(16px); }
 .js .facts.in .fact, .js .bento.in .card { opacity: 1; transform: none; transition: opacity .6s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--d, 0) * 60ms); }
+
+/* ---------- polish layer ----------
+   Interaction details after Emil Kowalski's design engineering notes and the Vercel web
+   interface guidelines: strong ease-out curves, press feedback on everything pressable,
+   hover motion only for real pointers, one quiet entrance per heading. */
+button, a, .chip { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+p, li, dd, .card p { text-wrap: pretty; }
+.section__title, .lane__title, .card h3, .contact__title, .step__role { text-wrap: balance; }
+
+/* hero dot field: decorative, sits behind the headline and fades out at the edges */
+.hero { position: relative; isolation: isolate; }
+.hero > :not(.dots) { position: relative; z-index: 1; }
+.dots {
+  position: absolute; z-index: 0; top: 0; left: 50%; width: 100vw; height: min(100%, 720px);
+  transform: translateX(-50%); pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 62% 70% at 62% 30%, #000 18%, transparent 72%);
+  mask-image: radial-gradient(ellipse 62% 70% at 62% 30%, #000 18%, transparent 72%);
+  opacity: 0; transition: opacity 1.2s var(--ease-out);
+}
+.dots.is-on { opacity: 1; }
+
+/* press feedback, fast in and fast out */
+.btn { transition: transform .16s var(--ease-out), background-color .2s, border-color .2s, color .2s; }
+.tool { transition: border-color .2s, transform .16s var(--ease-out); }
+.chip { transition: background-color .2s, color .2s, border-color .2s, transform .16s var(--ease-out); }
+.chip:active { transform: scale(.96); }
+.seg button { transition: background-color .2s, color .2s, transform .16s var(--ease-out); }
+.seg button:active { transform: scale(.94); }
+.board__pause { transition: border-color .2s, transform .16s var(--ease-out); }
+.board__pause:active { transform: scale(.95); }
+.step:active .step__n { transform: scale(.92); transition-duration: .12s; }
+.step[aria-selected="true"]:active .step__n { transform: scale(1.04); }
+.js .bento.in .card:active { transform: scale(.99); transition: transform .16s var(--ease-out); }
+.link { transition: text-decoration-color .2s, color .2s; }
+.link:active { color: var(--blue); }
+
+/* outbound links say so */
+.link--out::after { content: "↗"; display: inline-block; margin-left: 3px; font-weight: 500; text-decoration: none; transition: transform .2s var(--ease-out); }
+.contact__links { display: flex; flex-wrap: wrap; gap: 6px 22px; flex-basis: 100%; margin-top: 4px; }
+
+/* "what I do" glyphs: quiet tiles that light up with their column */
+.lane__glyph {
+  background: color-mix(in srgb, var(--blue) 10%, var(--paper-2)); color: var(--blue);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 24%, transparent);
+  transition: background-color .3s var(--ease-out), color .3s var(--ease-out), transform .4s var(--ease-out);
+}
+
+/* cards lift their shadow, not their layout */
+.card { box-shadow: 0 0 0 rgba(25, 28, 46, 0); }
+.js .bento.in .card { transition: opacity .6s var(--ease), transform .8s var(--ease), border-color .25s, box-shadow .35s var(--ease-out); }
+
+@media (hover: hover) and (pointer: fine) {
+  .lane:hover .lane__glyph { background: var(--blue); color: var(--blue-ink); transform: rotate(-6deg); }
+  .card:hover { box-shadow: var(--shadow); }
+  .link--out:hover::after { transform: translate(2px, -2px); }
+}
+/* touch screens: no sticky hover motion after a tap */
+@media (hover: none), (pointer: coarse) {
+  .brand:hover .brand__mark { transform: none; background: var(--ink); color: var(--paper); }
+  .card:hover .card__art img { transform: none; }
+  .card:hover .card__spot { opacity: 0; }
+}
+
+/* headings settle in once, as they scroll into view */
+.js .section__title, .js .contact__title { opacity: 0; transform: translateY(.3em); filter: blur(8px); }
+.js .section__title.in, .js .contact__title.in {
+  opacity: 1; transform: none; filter: none;
+  transition: opacity .6s var(--ease-out), transform .8s var(--ease-out), filter .6s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .js .section__title, .js .contact__title { opacity: 1; transform: none; filter: none; }
+}
+
+/* theme switch: the new theme grows out of the button that was pressed */
+:root.is-vt *, :root.is-vt *::before, :root.is-vt *::after { transition: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: vtReveal .55s var(--ease-in-out); }
+@keyframes vtReveal {
+  from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%)); }
+}
 
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {

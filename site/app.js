@@ -70,10 +70,18 @@
     store.set('bp-theme', next);
     if (queue) queue.readColors();
   }
-  const toggleTheme = () => {
+  // The new theme grows as a circle out of whatever was pressed (screen centre for the palette).
+  const toggleTheme = (from) => {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    if (document.startViewTransition && !reduced.matches) document.startViewTransition(() => setTheme(next));
-    else setTheme(next);
+    if (!document.startViewTransition || reduced.matches) { setTheme(next); return; }
+    const r = from && from.getBoundingClientRect ? from.getBoundingClientRect() : null;
+    const x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : innerHeight / 2;
+    root.style.setProperty('--vt-x', x + 'px');
+    root.style.setProperty('--vt-y', y + 'px');
+    root.style.setProperty('--vt-r', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px');
+    root.classList.add('is-vt');
+    const vt = document.startViewTransition(() => setTheme(next));
+    vt.finished.finally(() => root.classList.remove('is-vt'));
   };
 
   /* ---------------------------------------------------------------- toast */
@@ -911,6 +919,105 @@
     });
   }, { threshold: 0.15 });
   $$('.facts, [data-projects]').forEach((el) => io.observe(el));
+
+  /* ------------------------------------------------------ heading entrances */
+  const headIo = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add('in'); headIo.unobserve(en.target); }
+  }), { rootMargin: '0px 0px -12% 0px' });
+  $$('.section__title, .contact__title').forEach((el) => headIo.observe(el));
+
+  /* ------------------------------------------------------------ hero dots */
+  // A quiet field of dots behind the headline. A slow wave runs through it; with a mouse,
+  // dots near the pointer lean away on a spring and pick up the accent colour.
+  // Reduced motion: drawn once, still. Paused whenever the hero is off screen or the tab is hidden.
+  (() => {
+    const cv = $('[data-dots]');
+    if (!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d');
+    const GAP = 24, R = 150, PUSH = 16, LEVELS = 8;
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    let w = 0, h = 0, cols = 0, rows = 0, off = new Float32Array(0), vel = new Float32Array(0);
+    let ink = '#191C2E', blue = '#3550D0', dark = false;
+    let tx = -1e4, ty = -1e4, px = -1e4, py = -1e4, visible = true, raf = 0;
+
+    const readColors = () => {
+      const cs = getComputedStyle(root);
+      ink = cs.getPropertyValue('--ink').trim() || ink;
+      blue = cs.getPropertyValue('--blue').trim() || blue;
+      dark = root.getAttribute('data-theme') === 'dark';
+    };
+    const resize = () => {
+      const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+      w = r.width; h = r.height;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(w / GAP) + 1; rows = Math.ceil(h / GAP) + 1;
+      off = new Float32Array(cols * rows * 2); vel = new Float32Array(cols * rows * 2);
+      draw(performance.now(), true);
+    };
+    // Dots are batched by alpha bucket so a frame is a handful of fills, not a thousand.
+    const buckets = Array.from({ length: LEVELS }, () => []);
+    const hot = [];
+    function draw(now, still) {
+      ctx.clearRect(0, 0, w, h);
+      buckets.forEach((b) => (b.length = 0)); hot.length = 0;
+      px += (tx - px) * 0.18; py += (ty - py) * 0.18;
+      const tt = still ? 0 : now * 0.0009, base = dark ? 0.15 : 0.09, amp = dark ? 0.15 : 0.12;
+      let moving = false;
+      for (let j = 0, i = 0; j < rows; j++) {
+        for (let k = 0; k < cols; k++, i += 2) {
+          const x0 = k * GAP + (j % 2 ? GAP / 2 : 0), y0 = j * GAP;
+          let gx = 0, gy = 0, near = 0;
+          const dx = x0 - px, dy = y0 - py, d2 = dx * dx + dy * dy;
+          if (d2 < R * R) {
+            const d = Math.sqrt(d2) || 1; near = 1 - d / R; near *= near;
+            gx = (dx / d) * near * PUSH; gy = (dy / d) * near * PUSH;
+          }
+          if (!still) {
+            vel[i] = (vel[i] + (gx - off[i]) * 0.14) * 0.76; off[i] += vel[i];
+            vel[i + 1] = (vel[i + 1] + (gy - off[i + 1]) * 0.14) * 0.76; off[i + 1] += vel[i + 1];
+            if (Math.abs(vel[i]) + Math.abs(vel[i + 1]) > 0.02) moving = true;
+          }
+          const x = x0 + off[i], y = y0 + off[i + 1];
+          const wave = 0.5 + 0.5 * Math.sin(x0 * 0.011 + y0 * 0.007 - tt * 1.4) * Math.sin(y0 * 0.009 - tt * 0.6);
+          if (near > 0.08) hot.push(x, y, 1.2 + near * 1.6, near);
+          else buckets[Math.min(LEVELS - 1, (wave * LEVELS) | 0)].push(x, y);
+        }
+      }
+      ctx.fillStyle = ink;
+      for (let b = 0; b < LEVELS; b++) {
+        const pts = buckets[b]; if (!pts.length) continue;
+        ctx.globalAlpha = base + amp * (b / (LEVELS - 1));
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 2) { ctx.moveTo(pts[i] + 1.2, pts[i + 1]); ctx.arc(pts[i], pts[i + 1], 1.2, 0, 6.2832); }
+        ctx.fill();
+      }
+      ctx.fillStyle = blue;
+      for (let i = 0; i < hot.length; i += 4) {
+        ctx.globalAlpha = 0.35 + hot[i + 3] * 0.6;
+        ctx.beginPath(); ctx.arc(hot[i], hot[i + 1], hot[i + 2], 0, 6.2832); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      return moving;
+    }
+    const loop = (now) => { raf = 0; if (!visible || document.hidden || reduced.matches) return; draw(now, false); raf = requestAnimationFrame(loop); };
+    const start = () => { if (!raf && visible && !document.hidden && !reduced.matches) raf = requestAnimationFrame(loop); };
+
+    readColors(); resize();
+    requestAnimationFrame(() => cv.classList.add('is-on'));
+    new ResizeObserver(resize).observe(cv);
+    new MutationObserver(() => { readColors(); if (reduced.matches) draw(0, true); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; start(); }).observe(cv);
+    document.addEventListener('visibilitychange', start);
+    reduced.addEventListener('change', () => { if (reduced.matches) draw(0, true); else start(); });
+    addEventListener('pointermove', (e) => {
+      if (!fine.matches || e.pointerType !== 'mouse') return;
+      const r = cv.getBoundingClientRect();
+      tx = e.clientX - r.left; ty = e.clientY - r.top;
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => { tx = ty = -1e4; });
+    start();
+  })();
   $$('.fact').forEach((f, i) => f.style.setProperty('--d', i));
 
   /* -------------------------------------------- scroll: bar, nav, header */
@@ -1129,7 +1236,7 @@
     const a = e.target.closest('[data-action]'); if (!a) return;
     const act = a.dataset.action;
     if (act === 'lang') setLang(lang === 'tr' ? 'en' : 'tr');
-    else if (act === 'theme') toggleTheme();
+    else if (act === 'theme') toggleTheme(a);
     else if (act === 'palette') openPalette();
     else if (act === 'copy-email') copyEmail();
     else if (act === 'vcard') downloadVcard();
