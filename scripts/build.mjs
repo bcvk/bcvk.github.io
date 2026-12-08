@@ -1,14 +1,14 @@
-// Build for Cloudflare Pages: copies site/ to dist/ and generates the pages that should
-// exist as real HTML for search engines and link previews.
-//   dist/tr.html                     Turkish home page, fully translated at build time
-//   dist/projects.html               project list (EN) and dist/tr/projeler.html (TR)
-//   dist/projects/<slug>.html        one page per project (EN) and dist/tr/projeler/<slug>.html (TR)
-//   dist/sitemap.xml, dist/llms.txt
-// Asset links get a content hash (?v=...) so the one year cache in _headers is safe.
-// No dependencies: run with `node scripts/build.mjs`.
+// Build for Cloudflare Pages: copies site/ to dist/ and generates every page as real HTML,
+// one set per language, for search engines, AI crawlers and link previews.
+//   /                          English home     /tr, /de, /es ...           home in that language
+//   /projects                  English list     /tr/projeler, /de/projects  list in that language
+//   /projects/<slug>           English project  /tr/projeler/<slugTr>, /de/projects/<slug>
+//   sitemap.xml, llms.txt, llms-full.txt
+// Copy lives in site/i18n/<lang>.json (English is the fallback for any missing key) and
+// project structure in site/i18n/_projects.json. Asset links get a content hash (?v=...)
+// so the one year cache in _headers is safe. No dependencies: `node scripts/build.mjs`.
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 
@@ -17,82 +17,150 @@ const SRC = path.join(ROOT, 'site');
 const OUT = path.join(ROOT, 'dist');
 const SITE = 'https://burak.pm';
 const ME = `${SITE}/#burak`;
+const TODAY = new Date().toISOString().slice(0, 10);
+const APP_ID = '6822743838';
+const APP_COUNTRIES = 26;
 
-/* ------------------------------------------------------------------ setup */
+/* ------------------------------------------------------------------ languages */
+// hl: the BCP 47 tag used in lang and hreflang. Order is the order of the language menu.
+const ALL_LANGS = [
+  { code: 'en', hl: 'en', name: 'English', og: 'en_US' },
+  { code: 'tr', hl: 'tr', name: 'Türkçe', og: 'tr_TR' },
+  { code: 'de', hl: 'de', name: 'Deutsch', og: 'de_DE' },
+  { code: 'es', hl: 'es', name: 'Español', og: 'es_ES' },
+  { code: 'fr', hl: 'fr', name: 'Français', og: 'fr_FR' },
+  { code: 'pt', hl: 'pt-BR', name: 'Português', og: 'pt_BR' },
+  { code: 'it', hl: 'it', name: 'Italiano', og: 'it_IT' },
+  { code: 'nl', hl: 'nl', name: 'Nederlands', og: 'nl_NL' },
+  { code: 'pl', hl: 'pl', name: 'Polski', og: 'pl_PL' },
+  { code: 'ru', hl: 'ru', name: 'Русский', og: 'ru_RU' },
+  { code: 'uk', hl: 'uk', name: 'Українська', og: 'uk_UA' },
+  { code: 'ar', hl: 'ar', name: 'العربية', og: 'ar_AR', dir: 'rtl' },
+  { code: 'hi', hl: 'hi', name: 'हिन्दी', og: 'hi_IN' },
+  { code: 'id', hl: 'id', name: 'Bahasa Indonesia', og: 'id_ID' },
+  { code: 'zh', hl: 'zh-Hans', name: '简体中文', og: 'zh_CN' },
+  { code: 'ja', hl: 'ja', name: '日本語', og: 'ja_JP' },
+  { code: 'ko', hl: 'ko', name: '한국어', og: 'ko_KR' }
+];
+const readJson = (f) => JSON.parse(fs.readFileSync(path.join(SRC, 'i18n', f), 'utf8'));
+const DICT = {};
+for (const L of ALL_LANGS) {
+  if (fs.existsSync(path.join(SRC, 'i18n', `${L.code}.json`))) DICT[L.code] = readJson(`${L.code}.json`);
+}
+const LANGS = ALL_LANGS.filter((L) => DICT[L.code]);
+const LANG = Object.fromEntries(LANGS.map((L) => [L.code, L]));
+const STRUCT = readJson('_projects.json');
+
+const t = (lang, k) => (DICT[lang].T[k] !== undefined ? DICT[lang].T[k] : DICT.en.T[k]);
+const T = (lang) => Object.assign({}, DICT.en.T, DICT[lang].T);
+const project = (i, lang) => Object.assign({}, STRUCT[i], DICT.en.P[i], (DICT[lang].P || [])[i] || {});
+const projects = (lang) => STRUCT.map((_, i) => project(i, lang));
+
+/* ------------------------------------------------------------------ paths */
+const homePath = (l) => (l === 'en' ? '/' : `/${l}`);
+const listPath = (l) => (l === 'en' ? '/projects' : l === 'tr' ? '/tr/projeler' : `/${l}/projects`);
+const projectPath = (p, l) => (l === 'en' ? `/projects/${p.slug}` : l === 'tr' ? `/tr/projeler/${p.slugTr}` : `/${l}/projects/${p.slug}`);
+const privacyPath = (l) => (l === 'tr' ? '/privacy?lang=tr' : '/privacy');
+const fileFor = (url) => (url === '/' ? 'index.html' : url.slice(1) + '.html');
+const appStoreUrl = (l) => (l === 'tr' ? `https://apps.apple.com/tr/app/id${APP_ID}` : `https://apps.apple.com/app/id${APP_ID}`);
+
+/* ------------------------------------------------------------------ helpers */
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.cpSync(SRC, OUT, { recursive: true });
-
-const sandbox = { window: {} };
-vm.runInNewContext(fs.readFileSync(path.join(SRC, 'content.js'), 'utf8'), sandbox);
-const { T, P } = sandbox.window.BP;
-const project = (i, lang) => Object.assign({}, P.en[i], lang === 'tr' ? P.tr[i] : {});
-const projects = (lang) => P.en.map((_, i) => project(i, lang));
-const projectPath = (p, lang) => (lang === 'tr' ? `/tr/projeler/${p.slugTr}` : `/projects/${p.slug}`);
-const listPath = (lang) => (lang === 'tr' ? '/tr/projeler' : '/projects');
-const homePath = (lang) => (lang === 'tr' ? '/tr' : '/');
-const t = (lang, k) => (T[lang][k] !== undefined ? T[lang][k] : T.en[k]);
+fs.cpSync(SRC, OUT, { recursive: true, filter: (src) => !src.includes(`${path.sep}i18n`) });
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ldJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
+const safeJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
 const write = (rel, text) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
 const exists = (rel) => fs.existsSync(path.join(OUT, rel));
+const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
 
 function lastmod(...files) {
   try {
     const d = execSync(`git log -1 --format=%cs -- ${files.map((f) => JSON.stringify(f)).join(' ')}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   } catch (e) { /* not a git checkout */ }
-  return new Date().toISOString().slice(0, 10);
+  return TODAY;
 }
 
-/* --------------------------------------------------------- cache busting */
+/* --------------------------------------------------------- minify + cache busting */
+// Light, safe minification: comments and indentation go, code stays as written.
+function minifyCss(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '\n').replace(/\n+/g, '\n').replace(/\s*([{};,])\s*/g, '$1').replace(/;}/g, '}').trim();
+}
+function minifyJs(js) {
+  // Only whole-line comments and leading indentation are removed, so no code is ever rewritten.
+  return js.split('\n').map((line) => line.replace(/^\s+/, ''))
+    .filter((line) => line !== '' && !/^\/\/(?![#@])/.test(line) && !/^\/\*[^]*\*\/$/.test(line))
+    .join('\n') + '\n';
+}
 const hashes = {};
-for (const f of fs.readdirSync(SRC)) {
-  if (/\.(js|css)$/.test(f)) hashes[f] = crypto.createHash('sha256').update(fs.readFileSync(path.join(SRC, f))).digest('hex').slice(0, 10);
+for (const f of fs.readdirSync(OUT)) {
+  if (!/\.(js|css)$/.test(f)) continue;
+  const full = path.join(OUT, f);
+  let text = fs.readFileSync(full, 'utf8');
+  text = f.endsWith('.css') ? minifyCss(text) : minifyJs(text);
+  fs.writeFileSync(full, text);
+  hashes[f] = crypto.createHash('sha256').update(text).digest('hex').slice(0, 10);
 }
 const stamp = (html) => html.replace(/(["'])\/([a-z0-9]+\.(?:js|css))\?v=[^"']*\1/g, (m, q, f) => (hashes[f] ? `${q}/${f}?v=${hashes[f]}${q}` : m));
 
 /* --------------------------------------------------------- shared bits */
-const PERSON = {
-  '@type': 'Person', '@id': ME, name: 'Burak Çevik', alternateName: ['Burak Cevik', 'bcvk'], disambiguatingDescription: "Customer support team lead and Assistant Project Manager at ModSquad, based in Türkiye. Maker of Tamga and Minik Kalp.",
-  givenName: 'Burak', familyName: 'Çevik', url: `${SITE}/`, image: `${SITE}/assets/burak.jpg`,
+const SAME_AS = ['https://www.linkedin.com/in/bcvk', 'https://github.com/bcvk', 'https://minikkalp.app', 'https://littlepip.app', `https://apps.apple.com/app/id${APP_ID}`, 'https://usetamga.com'];
+const person = (lang) => ({
+  '@type': 'Person', '@id': ME, name: 'Burak Çevik', alternateName: ['Burak Cevik', 'bcvk'],
+  disambiguatingDescription: 'Customer support operations lead and Assistant Project Manager at ModSquad, based in Ankara, Türkiye. Maker of the iOS app Minik Kalp and of Tamga. Not the Turkish film director of the same name.',
+  description: t(lang, 'meta.person'),
+  givenName: 'Burak', familyName: 'Çevik', url: `${SITE}/`, email: 'mailto:hello@burak.pm',
+  image: { '@type': 'ImageObject', url: `${SITE}/assets/burak.jpg`, width: 491, height: 617, caption: 'Burak Çevik' },
   jobTitle: 'Assistant Project Manager', worksFor: { '@type': 'Organization', name: 'ModSquad', url: 'https://modsquad.com' },
-  sameAs: ['https://www.linkedin.com/in/bcvk', 'https://github.com/bcvk', 'https://usetamga.com']
-};
+  address: { '@type': 'PostalAddress', addressLocality: 'Ankara', addressCountry: 'TR' },
+  nationality: { '@type': 'Country', name: 'Türkiye' },
+  alumniOf: { '@type': 'CollegeOrUniversity', name: 'Hitit University' },
+  knowsLanguage: ['tr', 'en'],
+  knowsAbout: ['Customer experience', 'Customer support operations', 'Multilingual customer support', 'Team leadership', 'KPI management', 'Quality assurance', 'Coaching', 'Workforce scheduling', 'Google Apps Script', 'n8n', 'Claude API', 'Process automation', 'iOS apps', 'International trade', 'Logistics'],
+  hasOccupation: { '@type': 'Occupation', name: 'Assistant Project Manager', occupationLocation: { '@type': 'Country', name: 'Türkiye' }, skills: 'Multilingual support operations, KPI management, quality frameworks, coaching, automation' },
+  sameAs: SAME_AS
+});
+const website = () => ({
+  '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: 'Burak Çevik', alternateName: ['burak.pm', 'Burak Cevik'],
+  inLanguage: LANGS.map((L) => L.hl), publisher: { '@id': ME },
+  description: 'Personal site of Burak Çevik: multilingual customer support operations, team leadership, automation and the apps he builds.'
+});
 
 const ogImage = (p, lang) => {
-  const rel = `/assets/og/${p.id}-${lang}.png`;
-  return exists(rel) ? SITE + rel : `${SITE}/assets/${lang === 'tr' ? 'og-tr' : 'og'}.png`;
+  const own = `/assets/og/${p.id}-${lang === 'tr' ? 'tr' : 'en'}.png`;
+  return exists(own) ? SITE + own : `${SITE}/assets/${lang === 'tr' ? 'og-tr' : 'og'}.png`;
 };
+const homeOg = (lang) => `${SITE}/assets/${lang === 'tr' ? 'og-tr' : 'og'}.png`;
 
-function head({ lang, title, description, canonical, alternates, image, type = 'website', ld }) {
-  const alt = alternates ? `
-<link rel="alternate" hreflang="en" href="${SITE}${alternates.en}">
-<link rel="alternate" hreflang="tr" href="${SITE}${alternates.tr}">
-<link rel="alternate" hreflang="x-default" href="${SITE}${alternates.en}">` : '';
-  return `<!doctype html>
-<html lang="${lang}" data-theme="light" data-lang-fixed>
-<head>
-<meta charset="utf-8">
+function alternatesFor(pathOf) {
+  return LANGS.map((L) => `<link rel="alternate" hreflang="${L.hl}" href="${SITE}${pathOf(L.code)}">`).join('\n') +
+    `\n<link rel="alternate" hreflang="x-default" href="${SITE}${pathOf('en')}">`;
+}
+
+function headTags({ lang, title, description, canonical, pathOf, image, type = 'website', ld, extra = '' }) {
+  const L = LANG[lang];
+  return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="author" content="Burak Çevik">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="${SITE}${canonical}">${alt}
+<link rel="canonical" href="${SITE}${canonical}">
+${alternatesFor(pathOf)}
 <meta name="theme-color" content="#E9ECF2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#10131F" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="${type}">
 <meta property="og:site_name" content="Burak Çevik">
 <meta property="og:url" content="${SITE}${canonical}">
-<meta property="og:locale" content="${lang === 'tr' ? 'tr_TR' : 'en_US'}">
-<meta property="og:locale:alternate" content="${lang === 'tr' ? 'en_US' : 'tr_TR'}">
+<meta property="og:locale" content="${L.og}">
+${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alternate" content="${x.og}">`).join('\n')}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image">${extra}
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
@@ -100,38 +168,74 @@ function head({ lang, title, description, canonical, alternates, image, type = '
 <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css?v=1">
 <script src="/boot.js?v=1"></script>
-<script type="application/ld+json">${ldJson({ '@context': 'https://schema.org', '@graph': ld })}</script>
-</head>`;
+<script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
+const htmlOpen = (lang) => `<!doctype html>
+<html lang="${LANG[lang].hl}"${LANG[lang].dir ? ` dir="${LANG[lang].dir}"` : ''} data-lang="${lang}" data-theme="light" data-lang-fixed>`;
 
 const ICON_SUN = '<svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>';
 const ICON_MOON = '<svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z"/></svg>';
+const ICON_GLOBE = '<svg class="i-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.4 3.6 5.3 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.3-3.6-8.6S9.6 5.8 12 3.4Z"/></svg>';
 
-function topbar(lang, other) {
-  const L = lang === 'tr';
+// The language menu works without JavaScript: a details element with one link per language.
+function langMenu(lang, pathOf) {
+  return `<details class="langs" data-langs>
+      <summary class="tool" aria-label="${esc(t(lang, 'aria.lang'))}" title="${esc(t(lang, 'lang.title'))}">${ICON_GLOBE}<span>${lang.toUpperCase()}</span></summary>
+      <ul class="langs__list">${LANGS.map((L) => `
+        <li><a href="${pathOf(L.code)}" hreflang="${L.hl}" lang="${L.hl}"${L.dir ? ` dir="${L.dir}"` : ''} data-lang-link="${L.code}"${L.code === lang ? ' aria-current="true"' : ''}>${esc(L.name)}</a></li>`).join('')}
+      </ul>
+    </details>`;
+}
+
+function topbar(lang, pathOf) {
   return `<header class="topbar">
-  <a class="brand" href="${homePath(lang)}" aria-label="${L ? 'burak.pm ana sayfa' : 'burak.pm home'}"><span class="brand__mark" aria-hidden="true">b</span><span class="brand__name">burak<b>.pm</b></span></a>
-  <nav class="nav" aria-label="${L ? 'Sayfalar' : 'Pages'}">
+  <a class="brand" href="${homePath(lang)}" aria-label="${esc(t(lang, 'aria.home'))}"><span class="brand__mark" aria-hidden="true">b</span><span class="brand__name">burak<b>.pm</b></span></a>
+  <nav class="nav" aria-label="${esc(t(lang, 'aria.pages'))}">
     <a href="${listPath(lang)}">${esc(t(lang, 'nav.projects'))}</a>
     <a href="${homePath(lang)}#now">${esc(t(lang, 'nav.now'))}</a>
     <a href="${homePath(lang)}#contact">${esc(t(lang, 'nav.contact'))}</a>
   </nav>
   <div class="tools">
-    <a class="tool" href="${other}" hreflang="${L ? 'en' : 'tr'}" lang="${L ? 'en' : 'tr'}" data-lang-link="${L ? 'en' : 'tr'}" aria-label="${L ? 'Switch to English' : 'Türkçeye geç'}">${L ? 'EN' : 'TR'}</a>
-    <button class="tool" type="button" data-action="theme" aria-label="${L ? 'Temayı değiştir' : 'Switch theme'}">${ICON_SUN}${ICON_MOON}</button>
+    ${langMenu(lang, pathOf)}
+    <button class="tool" type="button" data-action="theme" aria-label="${esc(t(lang, 'aria.theme'))}">${ICON_SUN}${ICON_MOON}</button>
   </div>
 </header>`;
 }
 
 function footer(lang) {
   return `<footer class="footer">
-  <p>${lang === 'tr' ? '© 2026 Burak Çevik. Tüm hakları saklıdır. Ankara’da tasarlanıp kodlandı.' : '© 2026 Burak Çevik. All rights reserved. Designed and built in Ankara.'}</p>
-  <p class="footer__links"><a href="${homePath(lang)}">burak.pm</a><a href="${lang === 'tr' ? '/privacy?lang=tr' : '/privacy'}">${esc(t(lang, 'footer.privacy'))}</a></p>
+  <p>${esc(t(lang, 'footer.made'))}</p>
+  <p class="footer__links"><a href="${homePath(lang)}">burak.pm</a><a href="${privacyPath(lang)}">${esc(t(lang, 'footer.privacy'))}</a></p>
 </footer>
+<script src="/common.js?v=1" defer></script>
 <script src="/page.js?v=1" defer></script>
 </body>
 </html>
 `;
+}
+
+// Static App Store card for Minik Kalp. app.js and page.js fill in the live rating and version.
+function appCard(lang) {
+  return `<aside class="appcard" data-appcard data-country="${lang === 'tr' ? 'tr' : 'us'}" aria-labelledby="appcard-title-${lang}">
+      <span class="appcard__icon" aria-hidden="true"><img data-app-icon src="/assets/art/minik.webp" alt="" width="72" height="72" loading="lazy" decoding="async"></span>
+      <div class="appcard__body">
+        <p class="appcard__kicker">${esc(t(lang, 'app.kicker'))}</p>
+        <h3 class="appcard__title" id="appcard-title-${lang}">Minik Kalp</h3>
+        <p class="appcard__meta"><span class="appcard__stars" data-app-stars hidden aria-hidden="true"><i></i></span><span data-app-rating>${esc(t(lang, 'app.new'))}</span><span>${esc(t(lang, 'app.platforms'))}</span><span>${esc(fill(t(lang, 'app.countries'), { n: APP_COUNTRIES }))}</span></p>
+        <p class="appcard__meta appcard__meta--small"><span data-app-version hidden></span><span>${esc(t(lang, 'app.free'))}</span></p>
+      </div>
+      <a class="btn btn--solid appcard__get" href="${appStoreUrl(lang)}" target="_blank" rel="noopener" data-ev="appstore"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.9-.8-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.4-3.7ZM14.2 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg><span>${esc(t(lang, 'app.get'))}</span></a>
+    </aside>`;
+}
+
+// Everything the page script needs: the copy in this language (English filled in for gaps),
+// project data with their URLs, and the language list. JSON is inert, so the CSP is happy.
+function pageData(lang) {
+  return `<script type="application/json" id="bp-data">${safeJson({
+    lang, hl: LANG[lang].hl, dir: LANG[lang].dir || 'ltr', home: homePath(lang), list: listPath(lang),
+    T: T(lang), P: projects(lang).map((p) => ({ ...p, url: projectPath(p, lang) })),
+    langs: LANGS.map((L) => ({ code: L.code, name: L.name, home: homePath(L.code) }))
+  })}</script>`;
 }
 
 const media = (p, cls = '') => p.video
@@ -140,28 +244,26 @@ const media = (p, cls = '') => p.video
 
 function grid(list, lang) {
   return `<ul class="pgrid">${list.map((p) => `
-  <li><a href="${projectPath(p, lang)}"><img src="/assets/art/${p.id}.webp" alt="" loading="lazy" decoding="async"><span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
+  <li><a href="${projectPath(p, lang)}"><img src="/assets/art/${p.id}.webp" alt="${esc(p.title)}" loading="lazy" decoding="async"><span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
 </ul>`;
 }
 
 /* --------------------------------------------------------- project pages */
 function projectPage(i, lang) {
-  const L = lang === 'tr';
   const p = project(i, lang);
-  const other = projectPath(project(i, L ? 'en' : 'tr'), L ? 'en' : 'tr');
   const url = projectPath(p, lang);
+  const pathOf = (l) => projectPath(project(i, l), l);
   const title = `${p.title} | Burak Çevik`;
-  const description = p.blurb;
   const crumbsName = t(lang, 'nav.projects');
   const ld = [
-    { ...PERSON },
+    person(lang),
     {
       '@type': p.app ? 'SoftwareApplication' : 'CreativeWork',
       '@id': `${SITE}${url}#work`, name: p.title, headline: p.title, description: p.blurb,
-      abstract: p.lede, url: `${SITE}${url}`, inLanguage: lang, image: ogImage(p, lang),
+      abstract: p.lede, url: `${SITE}${url}`, inLanguage: LANG[lang].hl, image: ogImage(p, lang),
       keywords: p.tags.join(', '), author: { '@id': ME }, creator: { '@id': ME },
       isPartOf: { '@id': `${SITE}/#site` },
-      ...(p.app ? { applicationCategory: p.app.category, operatingSystem: p.app.os, sameAs: p.link } : {})
+      ...(p.app ? { applicationCategory: p.app.category, operatingSystem: p.app.os, sameAs: p.id === 'minik' ? [p.link, `https://apps.apple.com/app/id${APP_ID}`] : p.link } : {})
     },
     { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Burak Çevik', item: `${SITE}${homePath(lang)}` },
@@ -170,11 +272,14 @@ function projectPage(i, lang) {
     ] }
   ];
   const others = projects(lang).filter((x) => x.id !== p.id);
-  return head({ lang, title, description, canonical: url, alternates: { en: projectPath(project(i, 'en'), 'en'), tr: projectPath(project(i, 'tr'), 'tr') }, image: ogImage(p, lang), type: 'article', ld }) + `
+  return `${htmlOpen(lang)}
+<head>
+${headTags({ lang, title, description: p.blurb, canonical: url, pathOf, image: ogImage(p, lang), type: 'article', ld })}
+</head>
 <body class="pp-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
-${topbar(lang, other)}
-<nav class="crumbs" aria-label="${L ? 'Konum' : 'Breadcrumb'}"><ol>
+${topbar(lang, pathOf)}
+<nav class="crumbs" aria-label="${esc(t(lang, 'aria.crumbs'))}"><ol>
   <li><a href="${homePath(lang)}">Burak Çevik</a></li>
   <li><a href="${listPath(lang)}">${esc(crumbsName)}</a></li>
   <li aria-current="page">${esc(p.title)}</li>
@@ -194,6 +299,7 @@ ${topbar(lang, other)}
         <p>${esc(p.result)}</p>
       </div>
       <ul class="tags pp__tags">${p.tags.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${p.id === 'minik' ? appCard(lang) + pageData(lang) : ''}
       <div class="pp__foot">
         ${p.link ? `<a class="btn btn--solid" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t(lang, 'card.visit'))}</a>` : ''}
         <a class="btn ${p.link ? 'btn--ghost' : 'btn--solid'}" href="${homePath(lang)}#contact">${esc(t(lang, 'hero.cta2'))}</a>
@@ -203,7 +309,7 @@ ${topbar(lang, other)}
     <figure class="pp__art" aria-hidden="${p.video ? 'false' : 'true'}">${media(p)}</figure>
   </article>
   <section class="pp-more" aria-labelledby="more-title">
-    <h2 id="more-title">${L ? 'Diğer projeler' : 'More things I have built'}</h2>
+    <h2 id="more-title">${esc(t(lang, 'meta.more'))}</h2>
     ${grid(others, lang)}
   </section>
 </main>
@@ -211,27 +317,27 @@ ${footer(lang)}`;
 }
 
 function listPage(lang) {
-  const L = lang === 'tr';
   const url = listPath(lang);
-  const title = L ? 'Projeler | Burak Çevik' : "Projects | Burak Çevik";
-  const description = L
-    ? 'Burak Çevik’in kurduğu araçlar: destek ekipleri için paneller, geri bildirim platformları, yapay zekâ destekli koçluk formları, donanım prototipleri ve Tamga.'
-    : 'Tools Burak Çevik has built: dashboards and feedback platforms for support teams, AI assisted coaching forms, hardware prototypes and Tamga.';
+  const title = t(lang, 'meta.listTitle');
+  const description = t(lang, 'meta.listDescription');
   const list = projects(lang);
   const ld = [
-    { ...PERSON },
-    { '@type': 'CollectionPage', '@id': `${SITE}${url}#page`, url: `${SITE}${url}`, name: title, description, inLanguage: lang, about: { '@id': ME },
+    person(lang),
+    { '@type': 'CollectionPage', '@id': `${SITE}${url}#page`, url: `${SITE}${url}`, name: title, description, inLanguage: LANG[lang].hl, about: { '@id': ME },
       mainEntity: { '@type': 'ItemList', itemListElement: list.map((p, n) => ({ '@type': 'ListItem', position: n + 1, url: `${SITE}${projectPath(p, lang)}`, name: p.title })) } },
     { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Burak Çevik', item: `${SITE}${homePath(lang)}` },
       { '@type': 'ListItem', position: 2, name: t(lang, 'nav.projects'), item: `${SITE}${url}` }
     ] }
   ];
-  return head({ lang, title, description, canonical: url, alternates: { en: listPath('en'), tr: listPath('tr') }, image: `${SITE}/assets/${L ? 'og-tr' : 'og'}.png`, ld }) + `
+  return `${htmlOpen(lang)}
+<head>
+${headTags({ lang, title, description, canonical: url, pathOf: listPath, image: homeOg(lang), ld })}
+</head>
 <body class="pi-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
-${topbar(lang, listPath(L ? 'en' : 'tr'))}
-<nav class="crumbs" aria-label="${L ? 'Konum' : 'Breadcrumb'}"><ol>
+${topbar(lang, listPath)}
+<nav class="crumbs" aria-label="${esc(t(lang, 'aria.crumbs'))}"><ol>
   <li><a href="${homePath(lang)}">Burak Çevik</a></li>
   <li aria-current="page">${esc(t(lang, 'nav.projects'))}</li>
 </ol></nav>
@@ -239,6 +345,8 @@ ${topbar(lang, listPath(L ? 'en' : 'tr'))}
   <h1>${esc(t(lang, 'projects.title'))}</h1>
   <p>${esc(t(lang, 'projects.lede'))}</p>
   ${grid(list, lang)}
+  ${appCard(lang)}
+  ${pageData(lang)}
 </main>
 ${footer(lang)}`;
 }
@@ -252,91 +360,67 @@ function cards(lang) {
         <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>`).join('\n      ');
 }
 
-function fillHome(html, lang) {
-  const steps = t(lang, 'path.steps');
+function sub(html, from, to) {
+  if (!html.includes(from)) throw new Error('build: marker not found ' + from);
+  return html.replace(from, to);
+}
+
+const TEMPLATE = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+function homePage(lang) {
+  const url = homePath(lang);
+  const ld = [
+    person(lang),
+    website(),
+    { '@type': 'ProfilePage', '@id': `${SITE}${url === '/' ? '/' : url}#page`, url: `${SITE}${url}`, name: 'Burak Çevik', isPartOf: { '@id': `${SITE}/#site` },
+      mainEntity: { '@id': ME }, dateModified: TODAY, inLanguage: LANG[lang].hl },
+    { '@type': 'FAQPage', '@id': `${SITE}${url === '/' ? '/' : url}#faq`, inLanguage: LANG[lang].hl, mainEntity: [1, 2, 3].map((n) => ({
+      '@type': 'Question', name: t(lang, `faq.q${n}`), acceptedAnswer: { '@type': 'Answer', text: t(lang, `faq.a${n}`) } })) }
+  ];
+  const extra = `\n<meta property="profile:first_name" content="Burak">\n<meta property="profile:last_name" content="Çevik">`;
+  let html = TEMPLATE;
+  html = html.replace(/^<!doctype html>\n<html[^>]*>/, htmlOpen(lang));
+  html = html.replace(/<head>[\s\S]*?<\/head>/, `<head>\n${headTags({ lang, title: t(lang, 'title'), description: t(lang, 'meta.description'), canonical: url, pathOf: homePath, image: homeOg(lang), type: 'profile', ld, extra })}\n</head>`);
+  // Every plain text element marked with data-i18n gets its copy in this language.
+  html = html.replace(/<([a-z0-9]+)(\s[^>]*?\bdata-i18n="([^"]+)"[^>]*)>([^<]*)<\/\1>/g, (m, tag, attrs, key) => {
+    const v = t(lang, key);
+    return typeof v === 'string' ? `<${tag}${attrs}>${esc(v)}</${tag}>` : m;
+  });
+  html = html.replace(/(\saria-label=")[^"]*("[^>]*?\sdata-i18n-aria="([^"]+)")/g, (m, a, b, key) => `${a}${esc(t(lang, key))}${b}`);
+  html = html.replace(/(\stitle=")[^"]*("[^>]*?\sdata-i18n-title="([^"]+)")/g, (m, a, b, key) => `${a}${esc(t(lang, key))}${b}`);
+  html = sub(html, '<!--langs-->', langMenu(lang, homePath));
+  html = sub(html, '<!--appcard-->', appCard(lang));
+  html = sub(html, '<!--data-->', pageData(lang));
+  html = html.replace('<!--ld-->\n', '');
+  html = html.replace(/href="\/privacy"/g, `href="${privacyPath(lang)}"`);
   html = html.replace('<div class="bento" data-projects></div>', `<div class="bento" data-projects>\n      ${cards(lang)}\n    </div>`);
+  const steps = t(lang, 'path.steps');
   html = html.replace('<p class="path__when" data-path-when></p>', `<p class="path__when" data-path-when>${esc(steps[2][0])}</p>`);
   html = html.replace('<p class="path__text" data-path-text></p>', `<p class="path__text" data-path-text>${esc(steps[2][1])}</p>`);
   return html;
 }
 
-const HOME_TR = {
-  title: 'Burak Çevik | Müşteri destek liderliği ve CX otomasyonu',
-  description: 'Burak Çevik, ModSquad’da müşteri destek ekip lideri ve Assistant Project Manager. Çok dilli destek ekiplerini yönetiyor ve tekrarlayan işleri insanların üzerinden alan otomasyonlar kuruyor. Ankara merkezli, uzaktan çalışıyor.',
-  ogDescription: 'İnsanları doğru cevaba ulaştırırım. Çok dilli destek operasyonu, ekip liderliği ve otomasyon.',
-  person: 'ModSquad’da çok dilli müşteri destek ekiplerini yöneten ve otomasyon kuran müşteri deneyimi operasyonu yöneticisi. Ankara, Türkiye.'
-};
-
-function setAttr(html, selectorRe, value) {
-  const before = html;
-  html = html.replace(selectorRe, (m, a, b) => `${a}${esc(value)}${b}`);
-  if (html === before) throw new Error('build: pattern not found ' + selectorRe);
-  return html;
+/* --------------------------------------------------------- write pages */
+for (const L of LANGS) {
+  write(fileFor(homePath(L.code)), stamp(homePage(L.code)));
+  write(fileFor(listPath(L.code)), stamp(listPage(L.code)));
+  STRUCT.forEach((_, i) => write(fileFor(projectPath(project(i, L.code), L.code)), stamp(projectPage(i, L.code))));
 }
-
-function turkishHome(enHtml) {
-  let html = enHtml;
-  html = html.replace('<html lang="en"', '<html lang="tr" data-lang-fixed');
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(HOME_TR.title)}</title>`);
-  html = setAttr(html, /(<meta name="description" content=")[^"]*(")/, HOME_TR.description);
-  html = setAttr(html, /(<link rel="canonical" href=")[^"]*(")/, `${SITE}/tr`);
-  html = setAttr(html, /(<meta property="og:url" content=")[^"]*(")/, `${SITE}/tr`);
-  html = setAttr(html, /(<meta property="og:locale" content=")[^"]*(")/, 'tr_TR');
-  html = setAttr(html, /(<meta property="og:locale:alternate" content=")[^"]*(")/, 'en_US');
-  html = setAttr(html, /(<meta property="og:description" content=")[^"]*(")/, HOME_TR.ogDescription);
-  html = setAttr(html, /(<meta property="og:image" content=")[^"]*(")/, `${SITE}/assets/og-tr.png`);
-  // Structured data in Turkish.
-  html = html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, j) => {
-    const data = JSON.parse(j);
-    for (const node of data['@graph']) {
-      if (node['@type'] === 'Person') node.description = HOME_TR.person;
-      if (node['@type'] === 'ProfilePage') { node['@id'] = `${SITE}/tr#page`; node.url = `${SITE}/tr`; node.inLanguage = 'tr'; }
-    }
-    return `<script type="application/ld+json">${ldJson(data)}</script>`;
-  });
-  // Every plain text element marked with data-i18n gets its Turkish copy.
-  html = html.replace(/<([a-z0-9]+)(\s[^>]*?\bdata-i18n="([^"]+)"[^>]*)>([^<]*)<\/\1>/g, (m, tag, attrs, key, inner) => {
-    if (/\bdata-dual\b/.test(attrs)) return m;
-    const v = T.tr[key];
-    return typeof v === 'string' ? `<${tag}${attrs}>${esc(v)}</${tag}>` : m;
-  });
-  html = html.replace('<span data-lang-label>TR</span>', '<span data-lang-label>EN</span>');
-  html = html.replace(/href="\/privacy"/g, 'href="/privacy?lang=tr"');
-  html = html.replace(/<div class="bento" data-projects>[\s\S]*?\n    <\/div>/, `<div class="bento" data-projects>\n      ${cards('tr')}\n    </div>`);
-  const steps = T.tr['path.steps'];
-  html = html.replace(/(<p class="path__when" data-path-when>)[^<]*(<\/p>)/, `$1${esc(steps[2][0])}$2`);
-  html = html.replace(/(<p class="path__text" data-path-text>)[^<]*(<\/p>)/, `$1${esc(steps[2][1])}$2`);
-  return html;
-}
-
-const enHome = fillHome(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'), 'en');
-write('index.html', stamp(enHome));
-write('tr.html', stamp(turkishHome(enHome)));
-
-for (let i = 0; i < P.en.length; i++) {
-  for (const lang of ['en', 'tr']) write(projectPath(project(i, lang), lang).slice(1) + '.html', stamp(projectPage(i, lang)));
-}
-write('projects.html', stamp(listPage('en')));
-write('tr/projeler.html', stamp(listPage('tr')));
-
 for (const f of ['privacy.html', '404.html', 'admin.html']) write(f, stamp(fs.readFileSync(path.join(SRC, f), 'utf8')));
 
 /* --------------------------------------------------------- sitemap */
-const homeDate = lastmod('site/index.html', 'site/content.js', 'site/app.js');
-const contentDate = lastmod('site/content.js', 'scripts/build.mjs');
-const pairs = [
-  { en: '/', tr: '/tr', date: homeDate, priority: '1.0' },
-  { en: listPath('en'), tr: listPath('tr'), date: contentDate, priority: '0.8' },
-  ...P.en.map((_, i) => ({ en: projectPath(project(i, 'en'), 'en'), tr: projectPath(project(i, 'tr'), 'tr'), date: contentDate, priority: '0.7' }))
+const homeDate = lastmod('site/index.html', 'site/i18n', 'site/app.js', 'scripts/build.mjs');
+const contentDate = lastmod('site/i18n', 'scripts/build.mjs');
+const groups = [
+  { pathOf: homePath, date: homeDate, priority: 1.0 },
+  { pathOf: listPath, date: contentDate, priority: 0.8 },
+  ...STRUCT.map((_, i) => ({ pathOf: (l) => projectPath(project(i, l), l), date: contentDate, priority: 0.7 }))
 ];
-const alt = (pr) => `
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE}${pr.en}"/>
-    <xhtml:link rel="alternate" hreflang="tr" href="${SITE}${pr.tr}"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${pr.en}"/>`;
-const urls = pairs.flatMap((pr) => ['en', 'tr'].map((l) => `  <url>
-    <loc>${SITE}${pr[l]}</loc>
-    <lastmod>${pr.date}</lastmod>
-    <priority>${l === 'en' ? pr.priority : (Number(pr.priority) - 0.1).toFixed(1)}</priority>${alt(pr)}
+const altLinks = (g) => LANGS.map((L) => `\n    <xhtml:link rel="alternate" hreflang="${L.hl}" href="${SITE}${g.pathOf(L.code)}"/>`).join('') +
+  `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${g.pathOf('en')}"/>`;
+const urls = groups.flatMap((g) => LANGS.map((L) => `  <url>
+    <loc>${SITE}${g.pathOf(L.code)}</loc>
+    <lastmod>${g.date}</lastmod>
+    <priority>${(L.code === 'en' ? g.priority : L.code === 'tr' ? g.priority - 0.1 : g.priority - 0.2).toFixed(1)}</priority>${altLinks(g)}
   </url>`));
 urls.push(`  <url>
     <loc>${SITE}/privacy</loc>
@@ -350,30 +434,114 @@ ${urls.join('\n')}
 `);
 
 /* --------------------------------------------------------- llms.txt */
-write('llms.txt', `# Burak Çevik
+const en = (k) => t('en', k);
+const llmsIntro = `# Burak Çevik
 
-> Burak Çevik (also written Burak Cevik) leads multilingual customer support teams as an Assistant Project Manager at ModSquad and builds the automations that take repetitive work off his team. Based in Ankara, Türkiye, working remotely. He speaks Turkish (native), English (C2) and Spanish, studies international trade and logistics at Hitit University and is building Tamga, an AI product for cross border trade. His rule: internal and customer data never goes into AI tools.
+> Burak Çevik (also written Burak Cevik) is a customer support operations lead based in Ankara, Türkiye. He is an Assistant Project Manager at ModSquad, where he leads a multilingual support team, and he builds the automations that take repetitive work off his team. He makes the iOS app Minik Kalp (live in ${APP_COUNTRIES} countries) and Tamga, an AI product for exporters. He is not the Turkish film director of the same name.
+
+Last updated: ${TODAY}`;
+
+const llmsAbout = `## About
+
+- Role: Assistant Project Manager, Customer Support and QA, at ModSquad (customer experience outsourcing), since January 2025. Before that Customer Support Team Lead (Nov 2022 – Jan 2025) and Customer Support Specialist (Aug 2021 – Nov 2022) at ModSquad, and sales and retention at Türk Telekom's call center (2020 – 2021).
+- Work: leads a multilingual support team across chat, email and phone for a major consumer subscription app; owns KPIs and SLAs, quality reviews and calibration, coaching and onboarding; finds the root causes of repeat contacts and turns them into playbooks, macros and automation.
+- Builds: reporting and automations with Google Apps Script, n8n, SQL, Tableau and the Claude API.
+- Data rule: team and customer data never goes into AI tools.
+- Tools: Zendesk, Freshdesk, Salesforce, HubSpot, Jira, Confluence, Tableau, Google Workspace.
+- Languages: Turkish (native), English (C2). Learning Spanish.
+- Studies: international trade and logistics at Hitit University.
+- Location: Ankara, Türkiye. Works remotely.`;
+
+const llmsLinks = `## Profiles and contact
+
+- Website: ${SITE}/
+- LinkedIn: https://www.linkedin.com/in/bcvk
+- GitHub: https://github.com/bcvk
+- Minik Kalp: https://minikkalp.app (App Store: https://apps.apple.com/app/id${APP_ID})
+- Tamga: https://usetamga.com
+- Email: hello@burak.pm
+- Book a call: 30 minute intro over Google Meet, from the contact section of the home page`;
+
+const llmsFaq = `## FAQ
+
+${[1, 2, 3].map((n) => `### ${en(`faq.q${n}`)}\n\n${en(`faq.a${n}`)}`).join('\n\n')}`;
+
+write('llms.txt', `${llmsIntro}
+
+${llmsAbout}
 
 ## Pages
 
-- [Home (English)](${SITE}/): who he is, what he does, his path and current focus
-- [Ana sayfa (Türkçe)](${SITE}/tr): the same in Turkish
+- [Home](${SITE}/): who he is, what he does, his path and current focus
 - [Projects](${SITE}/projects): everything he has built, with a page per project
-- [Projeler](${SITE}/tr/projeler): the project list in Turkish
 - [Privacy](${SITE}/privacy): what the site collects and how long it keeps it
+- [Full text for language models](${SITE}/llms-full.txt): every page's text in one file
+- The site is also available in ${LANGS.length - 1} other languages: ${LANGS.filter((L) => L.code !== 'en').map((L) => `[${L.name}](${SITE}${homePath(L.code)})`).join(', ')}
 
 ## Projects
 
 ${projects('en').map((p) => `- [${p.title}](${SITE}${projectPath(p, 'en')}): ${p.blurb}`).join('\n')}
 
-## Elsewhere
+${llmsLinks}
 
-- LinkedIn: https://www.linkedin.com/in/bcvk
-- GitHub: https://github.com/bcvk
-- Tamga: https://usetamga.com
-- Minik Kalp: https://minikkalp.app
-- Contact: hello@burak.pm
+${llmsFaq}
 `);
 
+write('llms-full.txt', `${llmsIntro}
+
+${llmsAbout}
+
+## What he does
+
+### ${en('work.a.title')}
+${en('work.a.body')}
+
+### ${en('work.b.title')}
+${en('work.b.body')}
+
+### ${en('work.c.title')}
+${en('work.c.body')}
+
+## Path
+
+${en('path.steps').map(([h, x], i) => `- ${[en('path.s1.role'), en('path.s2.role'), en('path.s3.role'), en('path.s4.role')][i]} (${h}): ${x}`).join('\n')}
+
+## Projects
+
+${projects('en').map((p) => `### ${p.title}
+
+${p.blurb}
+
+${p.lede}
+
+- The problem: ${p.problem}
+- What was built: ${p.points.join('; ')}
+- The result: ${p.result}
+- Tags: ${p.tags.join(', ')}
+- Page: ${SITE}${projectPath(p, 'en')}${p.link ? `\n- Link: ${p.link}` : ''}`).join('\n\n')}
+
+## These days
+
+${[1, 2, 3, 4].map((n) => `- ${en(`now.${n}.t`)}: ${en(`now.${n}.d`)}`).join('\n')}
+
+${llmsLinks}
+
+${llmsFaq}
+`);
+
+/* --------------------------------------------------------- IndexNow */
+// On a production build at Cloudflare, tell Bing, Yandex and others which pages changed.
+const INDEXNOW_KEY = '0eb91cc63ddcccc7a89868656a58cafd';
+if (process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'main' && exists(`${INDEXNOW_KEY}.txt`)) {
+  const urlList = groups.flatMap((g) => LANGS.map((L) => SITE + g.pathOf(L.code))).concat([`${SITE}/llms.txt`]);
+  try {
+    const r = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ host: 'burak.pm', key: INDEXNOW_KEY, keyLocation: `${SITE}/${INDEXNOW_KEY}.txt`, urlList })
+    });
+    console.log(`IndexNow: ${r.status} for ${urlList.length} urls`);
+  } catch (e) { console.log('IndexNow skipped:', e.message); }
+}
+
 const count = fs.readdirSync(OUT, { recursive: true }).filter((f) => f.endsWith('.html')).length;
-console.log(`built ${count} html files into dist/`);
+console.log(`built ${count} html files in ${LANGS.length} languages into dist/`);

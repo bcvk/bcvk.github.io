@@ -6,15 +6,17 @@ Plain HTML, CSS and JavaScript with a tiny build step and Cloudflare Pages Funct
 ## Layout
 
     site/             the static site (copied to dist/ by the build)
-      index.html      home page markup (English; the Turkish /tr page is generated)
-      content.js      all copy for both languages and the project data
+      index.html      home page template; the build writes one home page per language
+      i18n/           copy: <lang>.json for 17 languages (en is the fallback), _projects.json
       app.js          home page behaviour: live queue, projects, songs, contact, command menu
+      common.js       language menu and the live App Store card, on every built page
       admin.html/.js  private admin panel at /admin
       page.js         theme toggle for the generated project pages
       _headers        security and cache headers; _routes.json limits where Functions run
     functions/        Pages Functions (/api/*), shared code in functions/_lib
     migrations/       D1 schema, applied in order
-    scripts/build.mjs builds dist/: /tr, /projects, one page per project, sitemap.xml, llms.txt
+    scripts/build.mjs builds dist/: every page in every language, sitemap.xml, llms.txt, llms-full.txt
+    index.html, 404.html  only for the old bcvk.github.io address: they point to burak.pm
     scripts/og.py     link preview images for project pages (run after copy changes)
 
 ## Build and deploy
@@ -37,3 +39,9 @@ song suggestions (approve adds them to a Spotify playlist), visits, health, Inde
 maintenance. Spotify must list https://burak.pm/api/admin/spotify/callback as a redirect URI.
 
 Art in site/assets/art was generated with Higgsfield (GPT Image 2.5, Seedance 2.5).
+
+## Languages
+
+English lives at /, every other language at /<code> (Turkish keeps /tr/projeler for its project
+list). To add a language, add site/i18n/<code>.json with the same keys as en.json and add the
+language to ALL_LANGS in scripts/build.mjs, LANGS in site/boot.js and functions/_lib/langs.js.

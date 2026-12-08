@@ -11,34 +11,23 @@
   };
   const EMAIL = 'hello@burak.pm';
 
-  /* Copy and project data live in content.js (also read by the build). */
-  const { T, P } = window.BP;
-  const project = (i, lang) => Object.assign({}, P.en[i], lang === 'tr' ? P.tr[i] : {});
-  // Every project also has its own page: /projects/<slug> and /tr/projeler/<slugTr>.
-  const projectUrl = (p, l) => (l === 'tr' ? '/tr/projeler/' + p.slugTr : '/projects/' + p.slug);
+  /* The build writes this page's copy and project data (in its language) into #bp-data. */
+  const DATA = JSON.parse(document.getElementById('bp-data').textContent);
+  const T = DATA.T, P = DATA.P;
+  const project = (i) => P[i];
+  const projectUrl = (p) => p.url;
 
   /* ------------------------------------------------------------- language */
-  let lang = root.getAttribute('lang') === 'tr' ? 'tr' : 'en';
-  const t = (k) => (T[lang][k] !== undefined ? T[lang][k] : T.en[k]);
+  // Every language has its own pages, so the language never changes in place.
+  const lang = DATA.lang, hl = DATA.hl;
+  const t = (k) => T[k];
 
   function applyLang() {
-    root.setAttribute('lang', lang);
-    document.title = t('title');
-    $$('[data-i18n]').forEach((el) => {
-      const v = t(el.dataset.i18n);
-      if (typeof v !== 'string') return;
-      if (el.hasAttribute('data-split')) splitTitle(el, v); else el.textContent = v;
-    });
-    $('[data-lang-label]').textContent = lang === 'tr' ? 'EN' : 'TR';
-    $('[data-action="lang"]').setAttribute('aria-label', lang === 'tr' ? 'Switch to English' : 'Türkçeye geç');
+    const title = $('[data-split]'); if (title) splitTitle(title, title.textContent);
     $('[data-palette-input]').placeholder = t('palette.ph');
     renderProjects();
     renderStep(activeStep, false);
     syncPauseLabel();
-    if (queue) queue.relabel();
-    if (typeof renderNp === 'function') renderNp();
-    if (typeof renderWx === 'function') { renderWx(); renderMap(); }
-    if (window.__onLang) window.__onLang();
   }
 
   function splitTitle(el, text) {
@@ -54,26 +43,30 @@
     });
   }
 
-  function setLang(next) {
-    lang = next; store.set('bp-lang', lang); applyLang();
-    // Keep the address in step with the language on the home page (/ and /tr).
-    if (/^\/(tr\/?)?$/.test(location.pathname) && history.replaceState) {
-      history.replaceState(null, '', (lang === 'tr' ? '/tr' : '/') + location.hash);
-    }
-    const url = new URL(location.href);
-    if (url.searchParams.has('lang')) { url.searchParams.delete('lang'); history.replaceState(null, '', url); }
+  // The command menu's language entry opens the language menu in the top bar.
+  function openLangs() {
+    const d = $('[data-langs]'); if (!d) return;
+    d.open = true; const cur = d.querySelector('[aria-current]') || d.querySelector('a'); if (cur) cur.focus();
   }
 
   /* ---------------------------------------------------------------- theme */
-  function setTheme(next) {
+  // Only a click on the theme button is remembered; a system change is applied, never saved.
+  function setTheme(next, save) {
     root.setAttribute('data-theme', next);
-    store.set('bp-theme', next);
+    if (save) store.set('bp-theme', next);
     if (queue) queue.readColors();
+  }
+  // A view transition that gets skipped (a second click mid way) rejects its promises: ignore that.
+  function transition(fn) {
+    if (!document.startViewTransition || reduced.matches) { fn(); return; }
+    try {
+      const vt = document.startViewTransition(fn);
+      ['ready', 'finished', 'updateCallbackDone'].forEach((k) => { if (vt[k] && vt[k].catch) vt[k].catch(() => {}); });
+    } catch (e) { fn(); }
   }
   const toggleTheme = () => {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    if (document.startViewTransition && !reduced.matches) document.startViewTransition(() => setTheme(next));
-    else setTheme(next);
+    transition(() => setTheme(next, true));
   };
 
   /* ---------------------------------------------------------------- toast */
@@ -96,7 +89,7 @@
 
   function downloadVcard() {
     const v = ['BEGIN:VCARD', 'VERSION:3.0', 'N:Çevik;Burak;;;', 'FN:Burak Çevik', 'ORG:ModSquad', 'TITLE:Assistant Project Manager',
-      'EMAIL;TYPE=INTERNET:' + EMAIL, 'URL:https://burak.pm', 'ADR;TYPE=WORK:;;;Ankara;;;Türkiye', 'END:VCARD'].join('\r\n');
+      'EMAIL;TYPE=INTERNET:' + EMAIL, 'URL:https://burak.pm' + DATA.home.replace(/^\/$/, ''), 'ADR;TYPE=WORK:;;;Ankara;;;Türkiye', 'END:VCARD'].join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([v], { type: 'text/vcard;charset=utf-8' }));
     a.download = 'burak-cevik.vcf'; document.body.appendChild(a); a.click(); a.remove();
@@ -180,7 +173,7 @@
   const PR_COLOR = { 1: '#E0533D' };
   const MIX_COLORS = ['--ink', '--blue', '--saffron', '#2FB88A', '#9B7BE0', '--sky', '#8A8FA8'];
   let langNames;
-  const langName = (code) => { try { return langNames.of(code); } catch (e) { return code.toUpperCase(); } };
+  const langName = (code) => { try { return langNames ? langNames.of(code) : code.toUpperCase(); } catch (e) { return code.toUpperCase(); } };
 
   class Queue {
     constructor(canvas) {
@@ -212,7 +205,7 @@
       this.col = { ink: v('--ink'), ink2: v('--ink-2'), line: v('--line'), bubble: v('--bubble'), blue: v('--blue'), blueInk: v('--blue-ink'), sky: v('--sky'), saffron: v('--saffron'), sink: v('--saffron-ink'), paper: v('--paper-2'), dark: root.getAttribute('data-theme') === 'dark' };
       this.renderMix();
     }
-    relabel() { this.lanes = t('board.lanes'); langNames = new Intl.DisplayNames([lang], { type: 'language' }); this.renderMix(); }
+    relabel() { this.lanes = t('board.lanes'); try { langNames = new Intl.DisplayNames([hl], { type: 'language' }); } catch (e) { langNames = null; } this.renderMix(); }
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const r = this.c.getBoundingClientRect();
@@ -220,16 +213,17 @@
       this.c.width = Math.round(r.width * dpr); this.c.height = Math.round(r.height * dpr);
       this.x.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.relabel();
-      this.compact = this.w < 520;
-      this.split = this.w * (this.compact ? 0.3 : 0.3);
-      this.font = this.compact ? 12 : 13.5;
-      this.maxText = this.compact ? 84 : 128;
+      this.compact = this.w < 720;
+      this.tiny = this.w < 480;
+      this.split = this.w * (this.tiny ? 0.24 : 0.3);
+      this.font = this.tiny ? 11.5 : this.compact ? 12 : 13.5;
+      this.maxText = this.tiny ? 58 : this.compact ? 84 : 128;
       this.agentX = this.w - (this.compact ? 26 : 34);
       for (const it of this.items) this.measure(it);
     }
-    laneTop() { return 34; }
+    laneTop() { return this.tiny ? 30 : 34; }
     laneH() { return (this.h - this.laneTop() - 12) / 4; }
-    laneY(i) { return this.laneTop() + this.laneH() * i + this.laneH() / 2 + 6; }
+    laneY(i) { return this.laneTop() + this.laneH() * i + this.laneH() / 2 + (this.compact ? 9 : 6); }
     measure(it) {
       const c = this.x; c.font = `500 ${this.font}px Schibsted, system-ui, sans-serif`;
       let txt = it.m.s;
@@ -237,8 +231,8 @@
         while (txt.length > 1 && c.measureText(txt + '…').width > this.maxText) txt = txt.slice(0, -1);
         txt = txt.trimEnd() + '…';
       }
-      it.txt = txt; it.h = this.compact ? 28 : 32;
-      it.w = Math.ceil(c.measureText(txt).width) + (this.compact ? 50 : 62);
+      it.txt = txt; it.h = this.tiny ? 24 : this.compact ? 28 : 32;
+      it.w = Math.ceil(c.measureText(txt).width) + (this.tiny ? 44 : this.compact ? 50 : 62);
     }
     spawn(x0, warm) {
       const m = pickMessage();
@@ -301,7 +295,7 @@
       this.clock += dt * slow;
       this.spawnT -= dt * slow;
       const open = this.items.filter((i) => i.state === 'open');
-      const cap = this.compact ? 12 : 22;
+      const cap = this.tiny ? 7 : this.compact ? 11 : 22;
       if (this.spawnT <= 0 && open.length < cap) { this.spawn(); const [a, b] = TRAFFIC[this.traffic]; this.spawnT = a + Math.random() * (b - a); }
 
       // agents pick the head of their lane and work it for a few minutes
@@ -415,14 +409,15 @@
       const split = this.split, top = this.laneTop(), lh = this.laneH();
       // zone headers
       c.font = `600 11.5px Schibsted, system-ui, sans-serif`; c.textBaseline = 'middle'; c.fillStyle = C.ink2;
-      c.textAlign = 'left'; c.fillText(t('board.incoming'), 18, 16);
+      if (!this.tiny) { c.textAlign = 'left'; c.fillText(t('board.incoming'), 18, 16); }
       c.textAlign = 'center'; c.fillText(t('board.router'), split, 16);
       // lanes
       for (let l = 0; l < 4; l++) {
         const y0 = top + lh * l + 4, cy = this.laneY(l);
         c.fillStyle = C.sky; c.globalAlpha = C.dark ? 0.22 : 0.2; this.rr(split + 10, y0, this.w - split - 18, lh - 6, 14); c.fill(); c.globalAlpha = 1;
-        c.fillStyle = C.ink2; c.textAlign = 'left'; c.font = `600 11px Schibsted, system-ui, sans-serif`;
-        c.fillText(this.lanes[l], split + 22, y0 + 11);
+        // Lane names sit at the agent's end, away from tickets waiting at the router.
+        c.fillStyle = C.ink2; c.textAlign = 'right'; c.font = `600 ${this.tiny ? 10 : 11}px Schibsted, system-ui, sans-serif`;
+        c.fillText(this.lanes[l], this.agentX - (this.compact ? 18 : 22), y0 + (this.tiny ? 10 : 12));
         // connector from router to lane
         c.strokeStyle = C.blue; c.globalAlpha = 0.35; c.lineWidth = 1.2; c.beginPath();
         c.moveTo(split, top + 4 + (this.h - top - 16) * ((l + 0.5) / 4)); c.lineTo(split + 10, cy); c.stroke(); c.globalAlpha = 1;
@@ -513,10 +508,10 @@
   function renderProjects() {
     const wrap = $('[data-projects]');
     wrap.innerHTML = '';
-    P.en.forEach((_, i) => {
-      const p = project(i, lang);
+    P.forEach((_, i) => {
+      const p = project(i);
       const b = document.createElement('a');
-      b.href = projectUrl(p, lang);
+      b.href = projectUrl(p);
       b.className = `card card--${p.size}${p.tone ? ' card--' + p.tone : ''}`;
       b.dataset.cats = p.cats.join(' ');
       b.dataset.ev = 'project-' + p.id;
@@ -527,7 +522,7 @@
         <span class="card__art" aria-hidden="true">${p.video
           ? `<video class="card__video" muted loop playsinline preload="none" poster="/assets/art/${p.id}-poster.jpg"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
           : `<img src="/assets/art/${p.id}.webp" alt="" loading="lazy" decoding="async">`}</span>
-        <span class="card__text"><h3>${p.title}</h3><p>${p.blurb}</p>
+        <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${t('card.more')}</span>${p.noai ? `<span class="noai">${t('card.noai')}</span>` : ''}</span></span>`;
       // A plain click opens the quick view; new tab, middle click and crawlers follow the link.
       b.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !sheet.showModal) return; e.preventDefault(); openSheet(i); });
@@ -544,8 +539,8 @@
   function applyFilter(f, animate = true) {
     filter = f;
     $$('[data-filter]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === f)));
-    const run = () => $$('.card').forEach((c) => { c.hidden = !(f === 'all' || c.dataset.cats.split(' ').includes(f)); });
-    if (animate && document.startViewTransition && !reduced.matches) document.startViewTransition(run); else run();
+    const run = () => $$('[data-projects] .card').forEach((c) => { c.hidden = !(f === 'all' || c.dataset.cats.split(' ').includes(f)); });
+    if (animate) transition(run); else run();
   }
   function animateSpark() {
     const bars = $$('.spark i'); if (!bars.length) return;
@@ -556,35 +551,35 @@
   const sheet = $('[data-project-sheet]');
   let sheetId = null;
   function openSheet(i, fromHash) {
-    const p = project(i, lang);
+    const p = project(i);
     sheetId = p.id;
     $('[data-sheet-glyph]').innerHTML = `<img src="/assets/art/${p.id}.webp" alt="">`;
     $('[data-sheet-title]').textContent = p.title;
     $('[data-sheet-lede]').textContent = p.lede;
     $('[data-sheet-problem]').textContent = p.problem;
     $('[data-sheet-result]').textContent = p.result;
-    $('[data-sheet-points]').innerHTML = p.points.map((x) => `<li>${x}</li>`).join('');
-    $('[data-sheet-tags]').innerHTML = p.tags.map((x) => `<li>${x}</li>`).join('');
+    $('[data-sheet-points]').innerHTML = p.points.map((x) => `<li>${esc(x)}</li>`).join('');
+    $('[data-sheet-tags]').innerHTML = p.tags.map((x) => `<li>${esc(x)}</li>`).join('');
     const link = $('[data-sheet-link]');
     if (p.link) { link.hidden = false; link.href = p.link; link.textContent = t('card.visit'); } else link.hidden = true;
-    const full = $('[data-sheet-page]'); full.href = projectUrl(p, lang); full.textContent = t('sheet.page');
+    const full = $('[data-sheet-page]'); full.href = projectUrl(p); full.textContent = t('sheet.page');
     if (!fromHash) history.replaceState(null, '', location.pathname + location.search + '#' + p.id);
     if (!sheet.open) sheet.showModal();
   }
   sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close]')) sheet.close(); });
   sheet.addEventListener('close', () => {
     sheetId = null;
-    if (P.en.some((x) => '#' + x.id === location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    if (P.some((x) => '#' + x.id === location.hash)) history.replaceState(null, '', location.pathname + location.search);
   });
   $('[data-sheet-copy]').addEventListener('click', () => {
     if (!sheetId) return;
-    const p = P.en.find((x) => x.id === sheetId);
-    const url = 'https://burak.pm' + projectUrl(p, lang);
+    const p = P.find((x) => x.id === sheetId);
+    const url = 'https://burak.pm' + projectUrl(p);
     const done = () => toast(t('toast.link'));
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else done();
   });
   function sheetFromHash() {
-    const i = P.en.findIndex((x) => '#' + x.id === location.hash);
+    const i = P.findIndex((x) => '#' + x.id === location.hash);
     if (i >= 0) openSheet(i, true);
   }
   addEventListener('hashchange', sheetFromHash);
@@ -828,7 +823,7 @@
 
   /* ----------------------------------------------------------- visitor map */
   const vm = { data: null, ready: false };
-  const regionName = (cc) => { try { return new Intl.DisplayNames([lang], { type: 'region' }).of(cc); } catch (e) { return cc; } };
+  const regionName = (cc) => { try { return new Intl.DisplayNames([hl], { type: 'region' }).of(cc); } catch (e) { return cc; } };
   // The visit is counted after the first real interaction, the heavy map file only loads when the section gets close.
   const visitReq = human.then(() => fetch('/api/visits', { method: 'POST', headers: { Accept: 'application/json' } })).catch(() => null);
   async function loadMap() {
@@ -878,12 +873,12 @@
       p.classList.toggle('is-you', p.dataset.cc === d.you);
     });
     $('[data-visit-stats]').hidden = false; $('[data-visit-scale]').hidden = false;
-    $('[data-visit-total]').textContent = d.total.toLocaleString(lang);
-    $('[data-visit-countries]').textContent = d.countries.length;
+    $('[data-visit-total]').textContent = d.total.toLocaleString(hl);
+    $('[data-visit-countries]').textContent = d.countries.length.toLocaleString(hl);
     const you = $('[data-visit-you]');
     if (d.you) { you.textContent = t('visits.you').replace('{c}', regionName(d.you)); you.hidden = false; } else you.hidden = true;
     $('[data-visit-top]').innerHTML = d.countries.slice(0, 5).map((c) =>
-      `<li><b>${esc(regionName(c.country))}</b><span>${c.count.toLocaleString(lang)} ${t(c.count === 1 ? 'visits.one' : 'visits.many')}</span><i style="width:${Math.max(6, (c.count / max) * 100)}%"></i></li>`).join('');
+      `<li><b>${esc(regionName(c.country))}</b><span>${c.count.toLocaleString(hl)} ${t(c.count === 1 ? 'visits.one' : 'visits.many')}</span><i style="width:${Math.max(6, (c.count / max) * 100)}%"></i></li>`).join('');
   }
   const lazyWhenNear = (el, fn, margin = '600px') => {
     if (!el) return;
@@ -929,6 +924,31 @@
   }
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 
+  // Sections below can still grow while a smooth scroll runs (the map, the song list, fonts),
+  // which used to leave mobile jumps short. Scroll, then correct once the page has settled.
+  function goTo(hash) {
+    const el = $(hash); if (!el) return;
+    const smooth = !reduced.matches;
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    if (history.replaceState && location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
+    let last = -1, still = 0;
+    const check = () => {
+      const top = Math.round(el.getBoundingClientRect().top);
+      const want = parseInt(getComputedStyle(root).scrollPaddingTop, 10) || 0;
+      if (Math.abs(top - want) > 6 && top === last) { el.scrollIntoView({ behavior: 'auto', block: 'start' }); return; }
+      still = top === last ? still + 1 : 0; last = top;
+      if (still < 3) setTimeout(check, 120);
+    };
+    setTimeout(check, smooth ? 350 : 60);
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    const hash = a.getAttribute('href');
+    if (hash.length < 2 || P.some((x) => '#' + x.id === hash) || !$(hash)) return;
+    e.preventDefault(); goTo(hash);
+  });
+
   /* ------------------------------------------------------------ composer */
   // Two modes. With the contact API configured, messages are sent from the page
   // (Turnstile protected). Without it, the form falls back to opening a mail app.
@@ -943,8 +963,7 @@
     sendBtn.firstElementChild.textContent = t(api ? 'contact.sendApi' : 'contact.send');
     $('[data-i18n="contact.lede"]').textContent = t(api ? 'contact.ledeApi' : 'contact.lede');
   }
-  window.__onLang = () => { if (contactCfg.api) composerMode(); };
-  function showErr(key) { composerErr.textContent = t(key); composerErr.hidden = false; }
+    function showErr(key) { composerErr.textContent = t(key); composerErr.hidden = false; }
 
   // Turnstile is loaded once, on demand, and shared by the contact form and the song box.
   let tsPromise = null;
@@ -961,12 +980,13 @@
     }
     return tsPromise;
   }
+  const TS_LANG = { pt: 'pt-br', zh: 'zh-cn' };
   function renderTurnstile(box, action) {
     box.hidden = false;
     return window.turnstile.render(box, {
       sitekey: contactCfg.sitekey, action,
       theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-      language: document.documentElement.lang === 'tr' ? 'tr' : 'en',
+      language: TS_LANG[lang] || lang,
       appearance: 'interaction-only',
       'refresh-expired': 'auto'
     });
@@ -988,7 +1008,7 @@
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1 || !dlg.showModal) return;
           e.preventDefault();
           // Google Calendar follows the hl parameter, so the booking UI matches the site language.
-          const want = cfg.bookingEmbed + (cfg.bookingEmbed.includes('?') ? '&' : '?') + 'hl=' + (document.documentElement.lang === 'tr' ? 'tr' : 'en');
+          const want = cfg.bookingEmbed + (cfg.bookingEmbed.includes('?') ? '&' : '?') + 'hl=' + encodeURIComponent(hl);
           if (frame.getAttribute('src') !== want) frame.setAttribute('src', want);
           dlg.showModal();
         });
@@ -1029,7 +1049,7 @@
     try {
       const r = await fetch('/api/contact', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, msg, reason, token, website: f.website.value, lang: document.documentElement.lang })
+        body: JSON.stringify({ name, email, msg, reason, token, website: f.website.value, lang })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) {
@@ -1062,12 +1082,12 @@
   let palItems = [], palSel = 0;
   function commands() {
     const go = [['#work', 'nav.work'], ['#path', 'nav.path'], ['#projects', 'nav.projects'], ['#now', 'nav.now'], ['#visits', 'nav.visits'], ['#contact', 'nav.contact']]
-      .map(([h, k]) => ({ label: t(k), hint: t('cmd.go'), run: () => $(h).scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth' }) }));
-    const projects = P.en.map((_, i) => ({ label: project(i, lang).title, hint: t('nav.projects'), run: () => openSheet(i) }));
+      .map(([h, k]) => ({ label: t(k), hint: t('cmd.go'), run: () => goTo(h) }));
+    const projects = P.map((p, i) => ({ label: p.title, hint: t('nav.projects'), run: () => openSheet(i) }));
     return [
       ...go,
       { label: t('cmd.theme'), hint: 'T', run: () => { toggleTheme(); toast(t('toast.theme')); } },
-      { label: t('cmd.lang'), hint: 'L', run: () => setLang(lang === 'tr' ? 'en' : 'tr') },
+      { label: t('cmd.lang'), hint: lang.toUpperCase(), run: openLangs },
       { label: t('cmd.copy'), hint: EMAIL, run: copyEmail },
       { label: t('cmd.vcard'), hint: '.vcf', run: downloadVcard },
       { label: t('cmd.pause'), hint: 'P', run: toggleQueue },
@@ -1079,13 +1099,13 @@
       { label: t('cmd.top'), hint: '', run: () => scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' }) }
     ];
   }
-  const norm = (s) => s.toLocaleLowerCase(lang).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+  const norm = (s) => s.toLocaleLowerCase(hl).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
   function renderPalette() {
     const q = norm(palIn.value.trim());
     palItems = commands().filter((c) => !q || norm(c.label + ' ' + c.hint).includes(q));
     palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
     if (!palItems.length) { palList.innerHTML = `<li class="empty">${t('palette.none')}</li>`; return; }
-    palList.innerHTML = palItems.map((c, i) => `<li role="option" id="cmd-${i}" aria-selected="${i === palSel}" data-i="${i}"><span>${c.label}</span><small>${c.hint}</small></li>`).join('');
+    palList.innerHTML = palItems.map((c, i) => `<li role="option" id="cmd-${i}" aria-selected="${i === palSel}" data-i="${i}"><span>${esc(c.label)}</span><small>${esc(c.hint)}</small></li>`).join('');
     palIn.setAttribute('aria-activedescendant', 'cmd-' + palSel);
     const sel = palList.children[palSel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
   }
@@ -1128,8 +1148,7 @@
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]'); if (!a) return;
     const act = a.dataset.action;
-    if (act === 'lang') setLang(lang === 'tr' ? 'en' : 'tr');
-    else if (act === 'theme') toggleTheme();
+    if (act === 'theme') toggleTheme();
     else if (act === 'palette') openPalette();
     else if (act === 'copy-email') copyEmail();
     else if (act === 'vcard') downloadVcard();
@@ -1143,7 +1162,7 @@
   }));
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   $$('[data-modkey]').forEach((k) => { k.textContent = mac ? '⌘' : 'Ctrl'; });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!store.get('bp-theme')) setTheme(e.matches ? 'dark' : 'light'); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!store.get('bp-theme')) setTheme(e.matches ? 'dark' : 'light', false); });
 
   applyLang();
   tick(); setInterval(tick, 15000);

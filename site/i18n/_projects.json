@@ -1,0 +1,61 @@
+[
+  {
+    "id": "dash",
+    "slug": "team-tooling",
+    "slugTr": "ekip-araclari",
+    "noai": true,
+    "size": "xl",
+    "tone": "",
+    "cats": [
+      "auto"
+    ],
+    "glyph": "dash",
+    "spark": true
+  },
+  {
+    "id": "chip",
+    "slug": "cipik-sticker-printer",
+    "slugTr": "cipik-sticker-yazicisi",
+    "size": "md",
+    "tone": "",
+    "cats": [
+      "hw"
+    ],
+    "glyph": "chip"
+  },
+  {
+    "id": "minik",
+    "slug": "minik-kalp",
+    "slugTr": "minik-kalp",
+    "size": "full",
+    "tone": "",
+    "cats": [
+      "product",
+      "ai"
+    ],
+    "glyph": "minik",
+    "link": "https://minikkalp.app",
+    "app": {
+      "category": "LifestyleApplication",
+      "os": "iOS"
+    }
+  },
+  {
+    "id": "tamga",
+    "slug": "tamga",
+    "slugTr": "tamga",
+    "size": "full",
+    "tone": "saffron",
+    "cats": [
+      "product",
+      "ai"
+    ],
+    "glyph": "tamga",
+    "link": "https://usetamga.com",
+    "app": {
+      "category": "BusinessApplication",
+      "os": "Web"
+    },
+    "video": true
+  }
+]

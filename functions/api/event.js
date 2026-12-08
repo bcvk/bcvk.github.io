@@ -5,6 +5,7 @@
 // The numbers are for the owner's eyes only and can be inflated by a determined script;
 // the zone rate limit caps each IP, and no decision depends on them being exact.
 import { json, badOrigin, readJson, isJson } from '../_lib/http.js';
+import { siteLang } from '../_lib/langs.js';
 
 const VIEWS = ['work', 'path', 'projects', 'now', 'visits', 'contact'];
 const CLICKS = ['cta-work', 'cta-contact', 'project-dash', 'project-chip', 'project-minik', 'project-tamga', 'tune', 'tune-send', 'booking', 'linkedin', 'github', 'contact-send'];
@@ -18,7 +19,7 @@ export async function onRequestPost({ request, env }) {
   if (!d || !Array.isArray(d.e)) return json({ ok: false, error: 'bad_request' }, 400);
   const names = [...new Set(d.e.filter((n) => typeof n === 'string' && EVENT_NAMES.has(n)))].slice(0, 20);
   if (!names.length) return json({ ok: true });
-  const lang = d.l === 'tr' ? 'tr' : 'en';
+  const lang = siteLang(d.l);
   const day = new Date().toISOString().slice(0, 10);
   try {
     await env.DB.batch(names.map((n) => env.DB.prepare(

@@ -8,6 +8,7 @@ import { visitorKey } from '../../_lib/crypto.js';
 import { appToken, api, pickTrack, TRACK_ID } from '../../_lib/spotify.js';
 import { getSetting, maintain } from '../../_lib/store.js';
 import { sendMail, card, istanbulTime } from '../../_lib/mail.js';
+import { siteLang } from '../../_lib/langs.js';
 
 const PER_DAY = 3;
 
@@ -34,7 +35,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!TRACK_ID.test(trackId)) return json({ ok: false, error: 'invalid' }, 400);
   const name = clean(d.name, 60);
   const note = clean(d.note, 280, { multiline: true });
-  const lang = d.lang === 'tr' ? 'tr' : 'en';
+  const lang = siteLang(d.lang);
 
   if (!(await verifyTurnstile(env, String(d.token || ''), request, 'song'))) return json({ ok: false, error: 'captcha' }, 400);
 

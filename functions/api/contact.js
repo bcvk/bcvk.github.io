@@ -7,6 +7,7 @@ import { verifyTurnstile } from '../_lib/turnstile.js';
 import { visitorKey } from '../_lib/crypto.js';
 import { sendMail, card, istanbulTime } from '../_lib/mail.js';
 import { maintain } from '../_lib/store.js';
+import { siteLang } from '../_lib/langs.js';
 
 const REASONS = ['collab', 'automation', 'hello', 'call'];
 const REASON_LABEL = { collab: 'Birlikte çalışmak', automation: 'Otomasyon fikri', hello: 'Merhaba', call: 'Görüşme' };
@@ -52,7 +53,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const email = clean(d.email, 254).replace(/\s/g, '');
   const body = clean(d.msg, 4000, { multiline: true });
   const reason = REASONS.includes(d.reason) ? d.reason : 'hello';
-  const lang = d.lang === 'tr' ? 'tr' : 'en';
+  const lang = siteLang(d.lang);
   if (!name || !body || !EMAIL_RE.test(email)) return json({ ok: false, error: 'invalid' }, 400);
 
   if (!(await verifyTurnstile(env, String(d.token || ''), request, 'contact'))) return json({ ok: false, error: 'captcha' }, 400);

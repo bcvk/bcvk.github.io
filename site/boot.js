@@ -7,15 +7,24 @@
   }
   var root = document.documentElement;
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  // A theme is saved only when the visitor picks one; otherwise the page follows the system.
   var theme = read('bp-theme');
   if (theme !== 'light' && theme !== 'dark') {
     theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   root.setAttribute('data-theme', theme);
-  // Pages that exist in one language (project pages, /tr) keep the language they were built in.
-  // Elsewhere: ?lang, then the saved choice, then the visitor's country, then the browser.
-  // Add a country here when its language gets a translation.
-  var BY_COUNTRY = { TR: 'tr' };
+
+  // Every language has its own pages (/, /tr, /de, ...). The English home page sends a first
+  // time visitor to their language: the saved choice, then the visitor's country, then the browser.
+  var LANGS = ['en', 'tr', 'de', 'es', 'fr', 'pt', 'it', 'nl', 'pl', 'ru', 'uk', 'ar', 'hi', 'id', 'zh', 'ja', 'ko'];
+  var BY_COUNTRY = {
+    TR: 'tr', DE: 'de', AT: 'de', CH: 'de', LI: 'de', ES: 'es', MX: 'es', AR: 'es', CO: 'es', CL: 'es', PE: 'es', VE: 'es',
+    EC: 'es', UY: 'es', PY: 'es', BO: 'es', CR: 'es', PA: 'es', DO: 'es', GT: 'es', HN: 'es', SV: 'es', NI: 'es', CU: 'es',
+    FR: 'fr', BE: 'fr', LU: 'fr', MC: 'fr', SN: 'fr', CI: 'fr', BR: 'pt', PT: 'pt', AO: 'pt', MZ: 'pt', IT: 'it', SM: 'it',
+    NL: 'nl', PL: 'pl', RU: 'ru', BY: 'ru', KZ: 'ru', KG: 'ru', UA: 'uk', SA: 'ar', AE: 'ar', EG: 'ar', QA: 'ar', KW: 'ar',
+    BH: 'ar', OM: 'ar', JO: 'ar', LB: 'ar', IQ: 'ar', MA: 'ar', DZ: 'ar', TN: 'ar', LY: 'ar', ID: 'id', CN: 'zh',
+    JP: 'ja', KR: 'ko'
+  };
   function country() {
     try {
       var st = (performance.getEntriesByType('navigation')[0] || {}).serverTiming || [];
@@ -23,20 +32,35 @@
     } catch (e) { /* older browsers: fall through to the browser language */ }
     return '';
   }
-  var lang;
-  if (root.hasAttribute('data-lang-fixed') || /^\/tr(\/|$)/.test(location.pathname)) {
-    lang = root.getAttribute('lang') === 'tr' || /^\/tr(\/|$)/.test(location.pathname) ? 'tr' : 'en';
-  } else {
-    var q = new URLSearchParams(location.search).get('lang');
-    lang = q === 'tr' || q === 'en' ? q : read('bp-lang');
-    if (lang !== 'tr' && lang !== 'en') {
-      var cc = country();
-      lang = cc ? (BY_COUNTRY[cc] || 'en') : /^tr\b/i.test(navigator.language || '') ? 'tr' : 'en';
+  function browserLang() {
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length; i++) {
+      var code = String(list[i]).toLowerCase().split('-')[0];
+      if (LANGS.indexOf(code) > -1) return code;
     }
+    return '';
   }
-  root.setAttribute('lang', lang);
-  // Turkish letters (ş, ğ, İ) live in the latin-ext font files, so fetch them early for Turkish.
-  if (lang === 'tr') {
+  var fixed = root.hasAttribute('data-lang-fixed');
+  var lang;
+  if (fixed) {
+    lang = root.getAttribute('data-lang') || 'en';
+    if (lang === 'en' && location.pathname === '/') {
+      var q = new URLSearchParams(location.search).get('lang');
+      var want = LANGS.indexOf(q) > -1 ? q : read('bp-lang');
+      if (LANGS.indexOf(want) < 0) {
+        var cc = country();
+        want = (cc && BY_COUNTRY[cc]) || browserLang() || 'en';
+      }
+      if (want && want !== 'en') { location.replace('/' + want + location.hash); return; }
+    }
+  } else {
+    // Pages that ship both English and Turkish (privacy, 404) pick one of the two.
+    var p = new URLSearchParams(location.search).get('lang') || read('bp-lang') || browserLang();
+    lang = p === 'tr' ? 'tr' : 'en';
+    root.setAttribute('lang', lang);
+  }
+  // Turkish and Polish letters live in the latin-ext font files, so fetch them early.
+  if (lang === 'tr' || lang === 'pl') {
     ['bricolage-grotesque-latin-ext-standard-normal', 'schibsted-grotesk-latin-ext-wght-normal'].forEach(function (f) {
       var l = document.createElement('link');
       l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous';
