@@ -99,7 +99,13 @@ async function verifyPage(env, request) {
 }
 
 async function verifyPost(env, request) {
-  if (badOrigin(request)) return page('Giriş reddedildi', '<p>Bu istek başka bir siteden geldi.</p>', 403);
+  // The one-time token from the mail is the real proof here. Some browsers send "Origin: null" for this
+  // form (privacy settings, pages opened from a mail app), so only a named foreign site is refused.
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== 'null' && !/^https:\/\/([a-z0-9-]+\.)*(burak\.pm|burakpm\.pages\.dev)$/.test(origin) && badOrigin(request)) {
+    await logSecurity(env, request, 'origin', 'admin', origin);
+    return page('Giriş reddedildi', '<p>Bu istek başka bir siteden geldi.</p>', 403);
+  }
   if (!env.ADMIN_SESSION_KEY) return page('Panel kapalı', '<p>Yönetim anahtarı tanımlı değil.</p>', 503);
   const form = await request.formData().catch(() => null);
   const t = form ? String(form.get('t') || '') : '';
