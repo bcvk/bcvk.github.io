@@ -225,12 +225,12 @@ function footer(lang) {
 
 // Static App Store card for Minik Kalp; common.js fills in the live rating and version.
 // Ratings come from the Turkish storefront, where the app has its reviews.
-function appCard(lang) {
+function appCard(lang, h = 'h3') {
   return `<aside class="appcard" data-appcard data-country="tr" aria-labelledby="appcard-title-${lang}">
-      <span class="appcard__icon" aria-hidden="true"><img data-app-icon src="/assets/art/minik.webp" alt="" width="72" height="72" loading="lazy" decoding="async"></span>
+      <span class="appcard__icon" aria-hidden="true"><img data-app-icon src="/assets/art/minik-icon.webp" alt="" width="72" height="72" loading="lazy" decoding="async"></span>
       <div class="appcard__body">
         <p class="appcard__kicker">${esc(t(lang, 'app.kicker'))}</p>
-        <h3 class="appcard__title" id="appcard-title-${lang}">Minik Kalp</h3>
+        <${h} class="appcard__title" id="appcard-title-${lang}">Minik Kalp</${h}>
         <p class="appcard__meta"><span class="appcard__stars" data-app-stars hidden aria-hidden="true"><i></i></span><span data-app-rating>${esc(t(lang, 'app.new'))}</span><span>${esc(t(lang, 'app.platforms'))}</span><span>${esc(fill(t(lang, 'app.countries'), { n: APP_COUNTRIES }))}</span></p>
         <p class="appcard__meta appcard__meta--small"><span data-app-version hidden></span><span>${esc(t(lang, 'app.free'))}</span></p>
       </div>
@@ -250,11 +250,11 @@ function pageData(lang) {
 
 const media = (p, cls = '') => p.video
   ? `<video class="${cls}" muted loop playsinline preload="metadata" poster="/assets/art/${p.id}-poster.jpg" aria-label="${esc(p.title)}"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
-  : `<img class="${cls}" src="/assets/art/${p.id}.webp" alt="${esc(p.title)}: ${esc(p.blurb)}" width="1053" height="540" decoding="async">`;
+  : `<img class="${cls}" src="/assets/art/${p.art || p.id}.webp" alt="${esc(p.title)}: ${esc(p.blurb)}" width="1053" height="540" decoding="async">`;
 
 function grid(list, lang) {
   return `<ul class="pgrid">${list.map((p) => `
-  <li><a href="${projectPath(p, lang)}"><img src="/assets/art/${p.id}.webp" alt="${esc(p.title)}" loading="lazy" decoding="async"><span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
+  <li><a href="${projectPath(p, lang)}"><img src="/assets/art/${p.art || p.id}.webp" alt="${esc(p.title)}" loading="lazy" decoding="async"><span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
 </ul>`;
 }
 
@@ -355,7 +355,7 @@ ${topbar(lang, listPath)}
   <h1>${esc(t(lang, 'projects.title'))}</h1>
   <p>${esc(t(lang, 'projects.lede'))}</p>
   ${grid(list, lang)}
-  ${appCard(lang)}
+  ${appCard(lang, 'h2')}
   ${pageData(lang)}
 </main>
 ${footer(lang)}`;
@@ -365,7 +365,7 @@ ${footer(lang)}`;
 function cards(lang) {
   return projects(lang).map((p, i) => `<a class="card card--${p.size}${p.tone ? ' card--' + p.tone : ''}" href="${projectPath(p, lang)}" data-cats="${p.cats.join(' ')}" data-ev="project-${p.id}" style="--d:${i}">
         <span class="card__spot"></span>
-        <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.id}.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.art || p.id}.webp" alt="" loading="lazy" decoding="async"></span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>${p.id === 'minik' ? '\n      ' + appCard(lang) : ''}`).join('\n      ');
 }

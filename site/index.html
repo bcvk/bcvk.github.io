@@ -121,14 +121,6 @@
       </div>
     </figure>
   </section>
-
-  <section class="facts" aria-label="At a glance" data-i18n-aria="aria.glance">
-    <div class="fact"><b data-count="5" data-suffix="+">5+</b><span data-i18n="fact.years">years in customer experience, from the front line to project management</span></div>
-    <div class="fact"><b data-count="26">26</b><span data-i18n="fact.team">countries where my iOS app Minik Kalp is live on the App Store</span></div>
-    <div class="fact"><b data-count="2">2</b><span data-i18n="fact.langs">languages I work in every day: Turkish and English</span></div>
-    <div class="fact"><b data-count="6">6</b><span data-i18n="fact.tools">tools I designed and built so the team spends time on people, not spreadsheets</span></div>
-  </section>
-
   <section class="section work" id="work" aria-labelledby="work-title">
     <h2 class="section__title" id="work-title" data-i18n="work.title">What I do</h2>
     <div class="work__list" role="list">
@@ -377,8 +369,7 @@
       <button class="btn btn--solid" type="submit" data-composer-send data-ev="contact-send"><span data-i18n="contact.send">Open in my mail app</span></button>
     </form>
     <div class="composer composer--done" data-composer-done hidden tabindex="-1">
-      <p class="composer__done-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></p>
-      <h3 data-i18n="contact.done">Message received.</h3>
+      <h3 class="done-title"><svg class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="contact.done">Message received.</span></h3>
       <p data-i18n="contact.doneText">It landed straight in my queue. I usually reply within a day or two.</p>
       <button class="btn btn--ghost" type="button" data-composer-again data-i18n="contact.again">Write another</button>
     </div>
@@ -450,8 +441,7 @@
       </div>
     </form>
     <div class="tune__done" data-tune-done hidden tabindex="-1">
-      <p class="composer__done-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></p>
-      <h4 data-tune-done-title>Thanks, it is on my list!</h4>
+      <h4 class="done-title"><svg class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-tune-done-title>Thanks, it is on my list!</span></h4>
       <p data-i18n="tune.doneText">I listen to every suggestion. If it clicks, you will find it on the playlist.</p>
       <button class="btn btn--ghost" type="button" data-tune-again><span data-i18n="tune.again">Suggest another</span></button>
     </div>

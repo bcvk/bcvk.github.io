@@ -38,7 +38,8 @@
     "app": {
       "category": "LifestyleApplication",
       "os": "iOS"
-    }
+    },
+    "art": "minik-screens"
   },
   {
     "id": "tamga",

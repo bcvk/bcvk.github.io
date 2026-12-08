@@ -555,7 +555,7 @@
         ${p.metric ? `<span class="card__metric" aria-hidden="true">${p.metric}</span>` : ''}
         <span class="card__art" aria-hidden="true">${p.video
           ? `<video class="card__video" muted loop playsinline preload="none" poster="/assets/art/${p.id}-poster.jpg"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
-          : `<img src="/assets/art/${p.id}.webp" alt="" loading="lazy" decoding="async">`}</span>
+          : `<img src="/assets/art/${p.art || p.id}.webp" alt="" loading="lazy" decoding="async">`}</span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${t('card.more')}</span>${p.noai ? `<span class="noai">${t('card.noai')}</span>` : ''}</span></span>`;
       // A plain click opens the quick view; new tab, middle click and crawlers follow the link.
@@ -592,7 +592,7 @@
   function openSheet(i, fromHash) {
     const p = project(i);
     sheetId = p.id;
-    $('[data-sheet-glyph]').innerHTML = `<img src="/assets/art/${p.id}.webp" alt="">`;
+    $('[data-sheet-glyph]').innerHTML = `<img src="/assets/art/${p.art || p.id}.webp" alt="">`;
     $('[data-sheet-title]').textContent = p.title;
     $('[data-sheet-lede]').textContent = p.lede;
     $('[data-sheet-problem]').textContent = p.problem;
@@ -1239,23 +1239,15 @@
   lazyWhenNear($('#visits'), loadMap);
   lazyWhenNear($('#now'), loadSongs);
 
-  /* --------------------------------------------------------- facts count */
-  function countUp(el) {
-    const end = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '';
-    if (reduced.matches) { el.textContent = pre + end + suf; return; }
-    const t0 = performance.now(), dur = 1100;
-    const step = (now) => { const k = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = pre + Math.round(end * e) + suf; if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }
+
   const io = new IntersectionObserver((entries) => {
     entries.forEach((en) => {
       if (!en.isIntersecting) return;
       const el = en.target; el.classList.add('in'); io.unobserve(el);
-      if (el.classList.contains('facts')) $$('[data-count]', el).forEach(countUp);
       if (el.matches('[data-projects]')) animateSpark();
     });
   }, { threshold: 0.15 });
-  $$('.facts, [data-projects], .work__list').forEach((el) => io.observe(el));
+  $$('[data-projects], .work__list').forEach((el) => io.observe(el));
 
   // The first time the path comes into view, it walks from the first step to today.
   let pathTouched = false;
