@@ -128,7 +128,7 @@
       ],
       [
         "İş dışında",
-        "Hitit Üniversitesi’nde uluslararası ticaret ve lojistik okuyor, boş zamanlarımda kendi yan projem Tamga’yı geliştiriyorum."
+        "Uluslararası ticaret ve lojistik okuyor, boş zamanlarımda kendi yan projem Tamga’yı geliştiriyorum."
       ]
     ],
     "projects.title": "Kurduğum şeyler",
@@ -183,7 +183,7 @@
     "cmd.tune": "Bana şarkı öner",
     "now.title": "Şu sıralar",
     "now.1.t": "Uluslararası ticaret ve lojistik okuyorum",
-    "now.1.d": "Yıllardır dünyanın öbür ucundaki insanlara bir ekranın arkasından yardım ediyorum. Şimdi malların ve anlaşmaların aynı yolculuğu nasıl yaptığını anlamak istiyorum; bu yüzden işimin yanında Hitit Üniversitesi’nde okuyorum.",
+    "now.1.d": "Yıllardır dünyanın öbür ucundaki insanlara bir ekranın arkasından yardım ediyorum. Şimdi malların ve anlaşmaların aynı yolculuğu nasıl yaptığını anlamak istiyorum; bu yüzden işimin yanında bunu okuyorum.",
     "now.2.t": "Tamga’yı geliştiriyorum",
     "now.2.d": "Dış ticaret üzerine öğrendiklerimi bir ürüne dönüştürüyorum: ticari belgeleri okuyup uyumsuzlukları ve eksik evrakı işaretleyen bir yapay zekâ.",
     "now.3.t": "İspanyolca öğreniyorum",
@@ -300,7 +300,14 @@
     "app.countries": "{n} ülkede yayında",
     "app.get": "App Store’dan indir",
     "app.platforms": "iPhone ve Apple Watch",
-    "app.free": "Ücretsiz, Premium seçeneğiyle"
+    "app.free": "Ücretsiz, Premium seçeneğiyle",
+    "lang.suggested": "Sana önerilen",
+    "map.hint": "Bir ülkeye dokun, yakınlaş ve ziyaretlerini gör",
+    "map.rank": "{t} ülke içinde {n}.",
+    "map.share": "Tüm ziyaretlerin %{p} kadarı",
+    "map.reset": "Tüm dünyayı göster",
+    "board.lanewait": "{n} bekliyor",
+    "map.none": "Buradan henüz ziyaret yok. İlk sen olabilirsin."
   },
   "P": [
     {

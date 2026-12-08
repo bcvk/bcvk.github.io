@@ -13,9 +13,35 @@
     menu.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
     });
-    menu.querySelectorAll('[data-lang-link]').forEach((a) => a.addEventListener('click', () => {
+    // Suggest the visitor's language at the top: the country Cloudflare saw (kept from the home
+    // page for this visit), then the browser's languages.
+    const links = Array.from(menu.querySelectorAll('[data-lang-link]'));
+    const have = (c) => links.find((a) => a.dataset.langLink === c);
+    const BY_COUNTRY = { TR: 'tr', DE: 'de', AT: 'de', CH: 'de', ES: 'es', MX: 'es', AR: 'es', CO: 'es', CL: 'es', PE: 'es', FR: 'fr', BE: 'fr', BR: 'pt', PT: 'pt', IT: 'it', NL: 'nl', PL: 'pl', RU: 'ru', BY: 'ru', KZ: 'ru', UA: 'uk', SA: 'ar', AE: 'ar', EG: 'ar', QA: 'ar', KW: 'ar', JO: 'ar', MA: 'ar', ID: 'id', CN: 'zh', JP: 'ja', KR: 'ko', IN: 'hi' };
+    let cc = '';
+    try {
+      const st = (performance.getEntriesByType('navigation')[0] || {}).serverTiming || [];
+      const e = st.find((x) => x.name === 'cc'); if (e) { cc = e.description; sessionStorage.setItem('bp-cc', cc); }
+      else cc = sessionStorage.getItem('bp-cc') || '';
+    } catch (e) { /* no timing or storage */ }
+    let guess = BY_COUNTRY[cc] && have(BY_COUNTRY[cc]) ? BY_COUNTRY[cc] : '';
+    if (!guess) {
+      const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      for (const l of list) { const c = String(l).toLowerCase().split('-')[0]; if (have(c)) { guess = c; break; } }
+    }
+    const cur = root.getAttribute('data-lang');
+    const sug = menu.querySelector('[data-lang-suggest]');
+    if (sug && guess && guess !== cur) {
+      const src = have(guess);
+      sug.href = src.getAttribute('href'); sug.dataset.langLink = guess; sug.hreflang = src.hreflang;
+      menu.querySelector('[data-lang-suggest-code]').textContent = guess.toUpperCase();
+      const name = menu.querySelector('[data-lang-suggest-name]');
+      name.textContent = src.querySelector('b').textContent; name.lang = src.hreflang;
+      sug.hidden = false; links.push(sug);
+    }
+    links.forEach((a) => a.addEventListener('click', () => {
       store('bp-lang', a.dataset.langLink);
-      if (location.hash && !a.getAttribute('href').includes('#') && document.body.classList.contains('home-page')) a.href = a.getAttribute('href') + location.hash;
+      if (location.hash && !a.getAttribute('href').includes('#') && document.body.classList.contains('home-page')) a.href = a.getAttribute('href').split('#')[0] + location.hash;
     }));
   }
 

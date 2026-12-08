@@ -115,7 +115,6 @@ const person = (lang) => ({
   jobTitle: 'Assistant Project Manager', worksFor: { '@type': 'Organization', name: 'ModSquad', url: 'https://modsquad.com' },
   address: { '@type': 'PostalAddress', addressLocality: 'Ankara', addressCountry: 'TR' },
   nationality: { '@type': 'Country', name: 'Türkiye' },
-  alumniOf: { '@type': 'CollegeOrUniversity', name: 'Hitit University' },
   knowsLanguage: ['tr', 'en'],
   knowsAbout: ['Customer experience', 'Customer support operations', 'Multilingual customer support', 'Team leadership', 'KPI management', 'Quality assurance', 'Coaching', 'Workforce scheduling', 'Google Apps Script', 'n8n', 'Claude API', 'Process automation', 'iOS apps', 'International trade', 'Logistics'],
   hasOccupation: { '@type': 'Occupation', name: 'Assistant Project Manager', occupationLocation: { '@type': 'Country', name: 'Türkiye' }, skills: 'Multilingual support operations, KPI management, quality frameworks, coaching, automation' },
@@ -178,12 +177,22 @@ const ICON_MOON = '<svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><p
 const ICON_GLOBE = '<svg class="i-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.4 3.6 5.3 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.3-3.6-8.6S9.6 5.8 12 3.4Z"/></svg>';
 
 // The language menu works without JavaScript: a details element with one link per language.
+// Each language shows its own name, its name in the page's language and its code. common.js
+// adds a "suggested for you" row from the visitor's country or browser.
+const ICON_CHECK = '<svg class="langs__check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function langMenu(lang, pathOf) {
+  let dn = null;
+  try { dn = new Intl.DisplayNames([LANG[lang].hl], { type: 'language' }); } catch (e) { /* no ICU data */ }
+  const local = (L) => { try { const n = dn ? dn.of(L.hl) : ''; return n && n.toLowerCase() !== L.name.toLowerCase() ? n.charAt(0).toLocaleUpperCase(LANG[lang].hl) + n.slice(1) : ''; } catch (e) { return ''; } };
   return `<details class="langs" data-langs>
       <summary class="tool" aria-label="${esc(t(lang, 'aria.lang'))}" title="${esc(t(lang, 'lang.title'))}">${ICON_GLOBE}<span>${lang.toUpperCase()}</span></summary>
-      <ul class="langs__list">${LANGS.map((L) => `
-        <li><a href="${pathOf(L.code)}" hreflang="${L.hl}" lang="${L.hl}"${L.dir ? ` dir="${L.dir}"` : ''} data-lang-link="${L.code}"${L.code === lang ? ' aria-current="true"' : ''}>${esc(L.name)}</a></li>`).join('')}
-      </ul>
+      <div class="langs__panel">
+        <p class="langs__title">${esc(t(lang, 'lang.title'))}<span>${LANGS.length}</span></p>
+        <a class="langs__suggest" data-lang-suggest hidden href="#"><span class="langs__code" data-lang-suggest-code></span><span class="langs__names"><b data-lang-suggest-name></b><small>${esc(t(lang, 'lang.suggested'))}</small></span></a>
+        <ul class="langs__list">${LANGS.map((L) => `
+          <li><a href="${pathOf(L.code)}" hreflang="${L.hl}" data-lang-link="${L.code}"${L.code === lang ? ' aria-current="true"' : ''}><span class="langs__code">${L.code.toUpperCase()}</span><span class="langs__names"><b lang="${L.hl}"${L.dir ? ` dir="${L.dir}"` : ''}>${esc(L.name)}</b>${local(L) ? `<small>${esc(local(L))}</small>` : ''}</span>${L.code === lang ? ICON_CHECK : ''}</a></li>`).join('')}
+        </ul>
+      </div>
     </details>`;
 }
 
@@ -450,7 +459,7 @@ const llmsAbout = `## About
 - Data rule: team and customer data never goes into AI tools.
 - Tools: Zendesk, Freshdesk, Salesforce, HubSpot, Jira, Confluence, Tableau, Google Workspace.
 - Languages: Turkish (native), English (C2). Learning Spanish.
-- Studies: international trade and logistics at Hitit University.
+- Studies: international trade and logistics.
 - Location: Ankara, Türkiye. Works remotely.`;
 
 const llmsLinks = `## Profiles and contact

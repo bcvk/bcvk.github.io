@@ -178,7 +178,7 @@
   class Queue {
     constructor(canvas) {
       this.c = canvas; this.x = canvas.getContext('2d');
-      this.items = []; this.bursts = []; this.mouse = { x: -999, y: -999 };
+      this.items = []; this.bursts = []; this.floats = []; this.laneCount = [0, 0, 0, 0]; this.mouse = { x: -999, y: -999 };
       this.stats = { you: 0, team: 0, waitSum: 0, done: 0, inSla: 0, csat: 0 };
       this.seen = {}; this.spawnT = 0; this.paused = false; this.visible = true; this.traffic = 'normal';
       this.agents = [0, 1, 2, 3].map(() => ({ busy: null, until: 0, start: 0, pulse: 0 }));
@@ -276,6 +276,7 @@
       stat('sla', Math.round((st.inSla / st.done) * 100));
       stat('csat', (st.csat / st.done).toFixed(1));
       if (who === 'you') {
+        this.floats.push({ x: it.x + it.w / 2, y: it.y - it.h / 2 - 4, life: 1 });
         for (let i = 0; i < 16; i++) {
           const a = (Math.PI * 2 * i) / 16;
           this.bursts.push({ x: it.x + it.w / 2, y: it.y, vx: Math.cos(a) * (60 + Math.random() * 90), vy: Math.sin(a) * (60 + Math.random() * 90), life: 1 });
@@ -315,10 +316,15 @@
           this.tails[li] = ((e) => () => e)(edge);
           if (k === 0) {
             const ag = this.agents[li];
-            if (!ag.busy && it.x >= it.targetX - 2) { ag.busy = it; ag.start = this.clock; ag.until = this.clock + 2.2 + Math.random() * 2.6 * (it.m.p === 3 ? 1.3 : 1); }
+            if (!ag.busy && it.x >= it.targetX - 2) { ag.busy = it; ag.start = this.clock; ag.until = this.clock + (1.4 + Math.random() * 1.8) * (it.m.p === 3 ? 1.25 : 1) * (this.traffic === 'busy' ? 1.15 : 1); }
           }
         });
       }
+      this.laneCount = [0, 1, 2, 3].map((li) => open.filter((it) => it.lane === li).length);
+      this.trendT = (this.trendT || 0) - dt;
+      if (this.trendT <= 0 && this.stats.done) { this.trendT = 1.5; pushTrend(Math.round((this.stats.inSla / this.stats.done) * 100)); }
+      for (const f of this.floats) { f.y -= dt * 34; f.life -= dt * 1.2; }
+      this.floats = this.floats.filter((f) => f.life > 0);
       this.hover = this.hit(this.mouse.x, this.mouse.y, 3);
       for (const it of this.items) {
         if (it.state === 'open') {
@@ -340,7 +346,7 @@
           } else {
             const tx = it.targetX !== undefined ? it.targetX : it.x;
             const dx = tx - it.x;
-            it.x += Math.sign(dx) * Math.min(Math.abs(dx), (dx > 0 ? 70 : 140) * dt * slow) * (near ? 0.15 : 1);
+            it.x += Math.sign(dx) * Math.min(Math.abs(dx), (dx > 0 ? 190 : 160) * dt * slow) * (near ? 0.15 : 1);
             const ty = this.laneY(it.lane);
             it.vy += (ty - it.y) * dt * 6; it.vy *= 0.82; it.y += it.vy * slow;
           }
@@ -418,6 +424,15 @@
         // Lane names sit at the agent's end, away from tickets waiting at the router.
         c.fillStyle = C.ink2; c.textAlign = 'right'; c.font = `600 ${this.tiny ? 10 : 11}px Schibsted, system-ui, sans-serif`;
         c.fillText(this.lanes[l], this.agentX - (this.compact ? 18 : 22), y0 + (this.tiny ? 10 : 12));
+        const waiting = this.laneCount[l] || 0;
+        if (waiting && !this.tiny) {
+          const label = t('board.lanewait').replace('{n}', waiting);
+          const lw = c.measureText(this.lanes[l]).width;
+          c.font = `700 10.5px Schibsted, system-ui, sans-serif`;
+          const bw = c.measureText(label).width + 14, bx = this.agentX - (this.compact ? 18 : 22) - lw - 10 - bw, by = y0 + (this.tiny ? 10 : 12) - 8;
+          c.fillStyle = waiting > 3 ? PR_COLOR[1] : C.blue; c.globalAlpha = 0.14; this.rr(bx, by, bw, 16, 8); c.fill(); c.globalAlpha = 1;
+          c.fillStyle = waiting > 3 ? PR_COLOR[1] : C.blue; c.textAlign = 'left'; c.fillText(label, bx + 7, by + 8.5);
+        }
         // connector from router to lane
         c.strokeStyle = C.blue; c.globalAlpha = 0.35; c.lineWidth = 1.2; c.beginPath();
         c.moveTo(split, top + 4 + (this.h - top - 16) * ((l + 0.5) / 4)); c.lineTo(split + 10, cy); c.stroke(); c.globalAlpha = 1;
@@ -470,6 +485,8 @@
         c.restore();
       }
       for (const b of this.bursts) { c.globalAlpha = Math.max(0, b.life); c.fillStyle = C.saffron; c.beginPath(); c.arc(b.x, b.y, 3 * b.life + 1, 0, 6.29); c.fill(); }
+      c.font = `800 18px Bricolage, Schibsted, system-ui, sans-serif`; c.textAlign = 'center';
+      for (const f of this.floats) { c.globalAlpha = Math.max(0, f.life); c.fillStyle = C.dark ? C.saffron : '#B57A10'; c.fillText('+1', f.x, f.y); }
       c.globalAlpha = 1;
     }
   }
@@ -478,6 +495,17 @@
     const el = $(`[data-stat="${name}"]`); if (!el) return;
     const v = String(val);
     if (el.textContent !== v) { el.textContent = v; if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }
+  }
+  // SLA over the last minute or so, drawn as a small line under the numbers.
+  const trend = [];
+  function pushTrend(v) {
+    trend.push(v); if (trend.length > 40) trend.shift();
+    const path = $('[data-trend]'), area = $('[data-trend-area]'); if (!path || trend.length < 2) return;
+    const pts = trend.map((y, i) => [(i / 39) * 200, 38 - (Math.max(0, y - 20) / 80) * 34]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    path.setAttribute('d', d);
+    area.setAttribute('d', d + `L${pts[pts.length - 1][0].toFixed(1)} 40L0 40Z`);
+    $('.trend').classList.toggle('is-low', v < 80);
   }
   let queue = null;
   function syncPauseLabel() {
@@ -498,6 +526,11 @@
     const data = t('path.steps')[i];
     const panel = $('.path__panel');
     $('[data-path-when]').textContent = data[0]; $('[data-path-text]').textContent = data[1];
+    $$('.path__art .scene').forEach((sc) => {
+      const on = +sc.dataset.scene === i;
+      if (on && animate) { sc.classList.remove('is-on'); void sc.getBoundingClientRect(); }
+      sc.classList.toggle('is-on', on);
+    });
     if (animate) { panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap'); }
     const rail = $('.path__rail span');
     if (rail) rail.style.setProperty('--p', (i / (steps.length - 1)) * 100 + '%');
@@ -853,6 +886,10 @@
       tip.style.transform = `translate(${x}px, ${e.clientY - r.top - tip.offsetHeight - 12}px)`;
     });
     svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+    svg.addEventListener('click', (e) => {
+      const p = e.target.closest('path[data-cc]');
+      if (p) selectCountry(p.dataset.cc === vm.selected ? null : p.dataset.cc); else selectCountry(null);
+    });
     renderMap();
     try {
       const r = await visitReq;
@@ -865,6 +902,56 @@
       }, 60000);
     } catch (e) { /* counter not available here, the map still shows home */ }
   }
+  // Clicking a country zooms the map onto it and pins a card with its numbers.
+  const WORLD = [0, 0, 960, 470];
+  let vbNow = WORLD.slice(), vbAnim = 0;
+  function setViewBox(to) {
+    const svg = $('[data-map] svg'); if (!svg) return;
+    cancelAnimationFrame(vbAnim);
+    const from = vbNow.slice(), t0 = performance.now(), dur = reduced.matches ? 0 : 650;
+    const step = (now) => {
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
+      vbNow = from.map((v, i) => v + (to[i] - v) * e);
+      svg.setAttribute('viewBox', vbNow.map((v) => v.toFixed(1)).join(' '));
+      // The "I am here" marker keeps its size on screen while the map zooms.
+      const home = svg.querySelector('.map__home');
+      if (home) { const z = vbNow[2] / 960; home.setAttribute('transform', `translate(558.2 121.8) scale(${z.toFixed(3)}) translate(-558.2 -121.8)`); }
+      if (k < 1) vbAnim = requestAnimationFrame(step);
+    };
+    vbAnim = requestAnimationFrame(step);
+  }
+  function selectCountry(cc) {
+    const svg = $('[data-map] svg'); if (!svg) return;
+    vm.selected = cc;
+    $$('[data-map] path.is-selected').forEach((p) => p.classList.remove('is-selected'));
+    $$('[data-visit-top] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cc === cc)));
+    const card = $('[data-map-card]'), reset = $('[data-map-reset]');
+    if (!cc) { card.hidden = true; reset.hidden = true; setViewBox(WORLD); return; }
+    const p = $(`[data-map] path[data-cc="${cc}"]`);
+    if (p) {
+      p.classList.add('is-selected');
+      p.parentNode.appendChild(p); // draw the outline on top of its neighbours
+      const b = p.getBBox();
+      // Zoom in, but never so far that a small country fills the frame; keep the map's shape.
+      const w = Math.max(b.width * 2.4, 150), h = w * (470 / 960);
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      setViewBox([Math.max(0, Math.min(960 - w, cx - w / 2)), Math.max(0, Math.min(470 - h, cy - h / 2)), w, h]);
+    }
+    fillCard();
+    card.hidden = false; reset.hidden = false;
+  }
+  function fillCard() {
+    const cc = vm.selected; if (!cc) return;
+    $('[data-map-name]').textContent = regionName(cc);
+    const d = vm.data, list = d ? d.countries : [];
+    const i = list.findIndex((c) => c.country === cc), n = i >= 0 ? list[i].count : 0;
+    $('[data-map-count]').textContent = n ? `${n.toLocaleString(hl)} ${t(n === 1 ? 'visits.one' : 'visits.many')}` : '';
+    $('[data-map-meta]').textContent = n
+      ? `${t('map.rank').replace('{n}', i + 1).replace('{t}', list.length)} · ${t('map.share').replace('{p}', Math.max(1, Math.round((n / Math.max(1, d.total)) * 100)))}`
+      : t('map.none');
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vm.selected) selectCountry(null); });
+
   function renderMap() {
     if (!vm.ready) return;
     const label = $('[data-home-label]'); if (label) label.textContent = t('visits.home');
@@ -884,8 +971,15 @@
     const you = $('[data-visit-you]');
     if (d.you) { you.textContent = t('visits.you').replace('{c}', regionName(d.you)); you.hidden = false; } else you.hidden = true;
     $('[data-visit-top]').innerHTML = d.countries.slice(0, 5).map((c) =>
-      `<li><b>${esc(regionName(c.country))}</b><span>${c.count.toLocaleString(hl)} ${t(c.count === 1 ? 'visits.one' : 'visits.many')}</span><i style="width:${Math.max(6, (c.count / max) * 100)}%"></i></li>`).join('');
+      `<li><button type="button" data-cc="${esc(c.country)}" aria-pressed="${c.country === vm.selected}"><b>${esc(regionName(c.country))}</b><span>${c.count.toLocaleString(hl)} ${t(c.count === 1 ? 'visits.one' : 'visits.many')}</span><i style="width:${Math.max(6, (c.count / max) * 100)}%"></i></button></li>`).join('');
+    fillCard();
   }
+  $('[data-visit-top]').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-cc]'); if (!b) return;
+    selectCountry(b.dataset.cc === vm.selected ? null : b.dataset.cc);
+    $('.map').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+  });
+  $('[data-map-reset]').addEventListener('click', () => selectCountry(null));
   const lazyWhenNear = (el, fn, margin = '600px') => {
     if (!el) return;
     if (!('IntersectionObserver' in window)) { fn(); return; }
@@ -911,7 +1005,19 @@
       if (el.matches('[data-projects]')) animateSpark();
     });
   }, { threshold: 0.15 });
-  $$('.facts, [data-projects]').forEach((el) => io.observe(el));
+  $$('.facts, [data-projects], .work__list').forEach((el) => io.observe(el));
+
+  // The first time the path comes into view, it walks from the first step to today.
+  let pathTouched = false;
+  const pathIo = new IntersectionObserver(([en]) => {
+    if (!en.isIntersecting) return;
+    pathIo.disconnect();
+    if (reduced.matches) return;
+    [0, 1, 2].forEach((k, n) => setTimeout(() => { if (!pathTouched) renderStep(k); }, n * 1500));
+  }, { threshold: 0.45 });
+  pathIo.observe($('#path'));
+  $$('.step').forEach((s) => s.addEventListener('pointerdown', () => { pathTouched = true; }));
+  $$('.step').forEach((s) => s.addEventListener('keydown', () => { pathTouched = true; }));
   $$('.fact').forEach((f, i) => f.style.setProperty('--d', i));
 
   /* -------------------------------------------- scroll: bar, nav, header */

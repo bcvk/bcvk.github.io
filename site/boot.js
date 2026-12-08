@@ -44,14 +44,21 @@
   var lang;
   if (fixed) {
     lang = root.getAttribute('data-lang') || 'en';
-    if (lang === 'en' && location.pathname === '/') {
+    // Any English page (the x-default) sends the visitor to the same page in their language,
+    // using the alternate links in the head. Pages in other languages are never redirected,
+    // so a shared /de link always opens in German.
+    if (lang === 'en') {
       var q = new URLSearchParams(location.search).get('lang');
       var want = LANGS.indexOf(q) > -1 ? q : read('bp-lang');
       if (LANGS.indexOf(want) < 0) {
         var cc = country();
         want = (cc && BY_COUNTRY[cc]) || browserLang() || 'en';
       }
-      if (want && want !== 'en') { location.replace('/' + want + location.hash); return; }
+      if (want && want !== 'en') {
+        var HL = { pt: 'pt-BR', zh: 'zh-Hans' };
+        var alt = document.querySelector('link[rel="alternate"][hreflang="' + (HL[want] || want) + '"]');
+        if (alt) { location.replace(alt.getAttribute('href').replace(/^https:\/\/burak\.pm/, '') + location.hash); return; }
+      }
     }
   } else {
     // Pages that ship both English and Turkish (privacy, 404) pick one of the two.

@@ -110,6 +110,7 @@
           <div><dt data-i18n="kpi.csat">Satisfaction</dt><dd><b data-stat="csat">5.0</b><small>/5</small></dd></div>
           <div><dt data-i18n="kpi.waiting">Waiting now</dt><dd><b data-stat="waiting">0</b></dd></div>
         </dl>
+        <div class="trend" aria-hidden="true"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path class="trend__area" data-trend-area d=""/><path class="trend__line" data-trend d=""/><path class="trend__goal" d="M0 9.5H200"/></svg></div>
         <div class="mix">
           <p class="mix__label"><span data-i18n="mix.title">Language mix</span> <span class="mix__count"><b data-stat="langs">0</b> <span data-i18n="mix.langs">languages so far</span></span></p>
           <div class="mix__bar" data-mix aria-hidden="true"></div>
@@ -133,7 +134,14 @@
     <div class="work__list" role="list">
       <div class="lane" role="listitem">
         <div class="lane__head">
-          <span class="lane__glyph" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="13" cy="14" r="5"/><circle cx="27" cy="14" r="5"/><path d="M4 33c1.5-6 5-9 9-9s7.5 3 9 9M18 33c1.5-6 5-9 9-9s7.5 3 9 9"/></svg></span>
+          <figure class="lane__art art-team" aria-hidden="true"><svg viewBox="0 0 320 160">
+            <rect class="a-panel" x="8" y="8" width="304" height="144" rx="16"/>
+            <g class="a-row" style="--i:0"><circle class="a-ava a-ava--1" cx="40" cy="42" r="11"/><rect class="a-track" x="62" y="37" width="150" height="10" rx="5"/><rect class="a-fill" x="62" y="37" width="138" height="10" rx="5"/></g>
+            <g class="a-row" style="--i:1"><circle class="a-ava a-ava--2" cx="40" cy="78" r="11"/><rect class="a-track" x="62" y="73" width="150" height="10" rx="5"/><rect class="a-fill" x="62" y="73" width="112" height="10" rx="5"/></g>
+            <g class="a-row" style="--i:2"><circle class="a-ava a-ava--3" cx="40" cy="114" r="11"/><rect class="a-track" x="62" y="109" width="150" height="10" rx="5"/><rect class="a-fill" x="62" y="109" width="126" height="10" rx="5"/></g>
+            <g class="a-bubble"><rect x="228" y="26" width="72" height="40" rx="12"/><path d="M240 66l-6 10 14-10"/><path class="a-star" d="M246 38l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/><path class="a-star" style="--s:1" d="M264 38l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/><path class="a-star" style="--s:2" d="M282 38l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></g>
+            <g class="a-check"><circle cx="264" cy="112" r="18"/><path d="M255 112l6 6 12-13"/></g>
+          </svg></figure>
           <h3 class="lane__title" data-i18n="work.a.title">I lead customer support teams</h3>
         </div>
         <div class="lane__body">
@@ -143,7 +151,13 @@
       </div>
       <div class="lane" role="listitem">
         <div class="lane__head">
-          <span class="lane__glyph" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 12h10l4 8-4 8H6M24 12h10M24 20h10M24 28h10"/><circle cx="20" cy="20" r="2.2"/></svg></span>
+          <figure class="lane__art art-auto" aria-hidden="true"><svg viewBox="0 0 320 160">
+            <rect class="a-panel" x="8" y="8" width="304" height="144" rx="16"/>
+            <g class="a-sheet"><rect x="26" y="34" width="86" height="92" rx="8"/><path d="M26 56h86M26 78h86M26 100h86M55 34v92M84 34v92"/></g>
+            <g class="a-tickets"><rect class="a-t" style="--i:0" x="118" y="70" width="24" height="16" rx="4"/><rect class="a-t" style="--i:1" x="118" y="70" width="24" height="16" rx="4"/><rect class="a-t" style="--i:2" x="118" y="70" width="24" height="16" rx="4"/></g>
+            <g class="a-gear" transform="translate(160 78)"><path d="M0-17l4 1 2 5 5 1 3 4-2 5 2 5-3 4-5 1-2 5-4 1-4-1-2-5-5-1-3-4 2-5-2-5 3-4 5-1 2-5z"/><circle r="6"/></g>
+            <g class="a-dash"><rect x="200" y="34" width="96" height="92" rx="8"/><rect class="a-bar" style="--i:0;--h:30" x="214" y="80" width="14" height="36" rx="3"/><rect class="a-bar" style="--i:1;--h:44" x="236" y="66" width="14" height="50" rx="3"/><rect class="a-bar" style="--i:2;--h:58" x="258" y="52" width="14" height="64" rx="3"/><rect class="a-bar a-bar--hi" style="--i:3;--h:70" x="280" y="44" width="8" height="72" rx="3"/></g>
+          </svg></figure>
           <h3 class="lane__title" data-i18n="work.b.title">I hand repetitive work to machines</h3>
         </div>
         <div class="lane__body">
@@ -153,7 +167,13 @@
       </div>
       <div class="lane" role="listitem">
         <div class="lane__head">
-          <span class="lane__glyph" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="9" y="9" width="22" height="22" rx="3"/><path d="M15 9V4M20 9V4M25 9V4M15 36v-5M20 36v-5M25 36v-5M9 15H4M9 20H4M9 25H4M36 15h-5M36 20h-5M36 25h-5"/><rect x="15" y="15" width="10" height="10" rx="1.5"/></svg></span>
+          <figure class="lane__art art-build" aria-hidden="true"><svg viewBox="0 0 320 160">
+            <rect class="a-panel" x="8" y="8" width="304" height="144" rx="16"/>
+            <g class="a-chip"><path class="a-pins" d="M70 40v-10M86 40v-10M102 40v-10M118 40v-10M70 120v10M86 120v10M102 120v10M118 120v10M54 56h-10M54 72h-10M54 88h-10M54 104h-10M134 56h10M134 72h10M134 88h10M134 104h10"/><rect x="54" y="40" width="80" height="80" rx="10"/><rect class="a-core" x="76" y="62" width="36" height="36" rx="6"/><circle class="a-led" style="--i:0" cx="66" cy="52" r="3.5"/><circle class="a-led" style="--i:1" cx="122" cy="52" r="3.5"/><circle class="a-led" style="--i:2" cx="122" cy="108" r="3.5"/></g>
+            <path class="a-trace" d="M144 80h40c8 0 10-14 18-14h22"/>
+            <g class="a-printer"><rect x="214" y="44" width="80" height="46" rx="10"/><rect class="a-slot" x="226" y="82" width="56" height="6" rx="3"/><circle class="a-led" style="--i:1" cx="280" cy="58" r="3.5"/></g>
+            <g class="a-sticker"><rect x="232" y="86" width="44" height="40" rx="6"/><path d="M247 100l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z"/></g>
+          </svg></figure>
           <h3 class="lane__title" data-i18n="work.c.title">I build things to see what's possible</h3>
         </div>
         <div class="lane__body">
@@ -175,8 +195,43 @@
       <span class="path__rail" aria-hidden="true"><span></span></span>
     </div>
     <div class="path__panel" role="tabpanel" aria-live="polite">
-      <p class="path__when" data-path-when></p>
-      <p class="path__text" data-path-text></p>
+      <div class="path__copy">
+        <p class="path__when" data-path-when></p>
+        <p class="path__text" data-path-text></p>
+      </div>
+      <figure class="path__art" aria-hidden="true">
+        <svg class="scene" data-scene="0" viewBox="0 0 360 200">
+          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
+          <g class="s-msg s-msg--in" style="--i:0"><circle cx="34" cy="44" r="12"/><rect x="54" y="30" width="150" height="30" rx="12"/><path d="M68 45h100"/></g>
+          <g class="s-msg s-msg--out" style="--i:1"><rect x="150" y="78" width="168" height="30" rx="12"/><path d="M166 93h120"/><circle cx="330" cy="92" r="12"/></g>
+          <g class="s-msg s-msg--in" style="--i:2"><circle cx="34" cy="140" r="12"/><rect x="54" y="126" width="104" height="30" rx="12"/><path class="s-heart" d="M104 136c-3-4-10-2-10 3 0 5 10 10 10 10s10-5 10-10c0-5-7-7-10-3z"/></g>
+          <g class="s-typing"><rect x="270" y="132" width="56" height="26" rx="12"/><circle style="--i:0" cx="286" cy="145" r="3"/><circle style="--i:1" cx="298" cy="145" r="3"/><circle style="--i:2" cx="310" cy="145" r="3"/></g>
+        </svg>
+        <svg class="scene" data-scene="1" viewBox="0 0 360 200">
+          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
+          <g class="s-tk"><rect style="--i:0" x="24" y="40" width="46" height="22" rx="6"/><rect style="--i:1" x="24" y="88" width="46" height="22" rx="6"/><rect style="--i:2" x="24" y="136" width="46" height="22" rx="6"/></g>
+          <path class="s-link" d="M80 51c60 0 80 0 150 0M80 99c60 0 80 0 150 0M80 147c60 0 80 0 150 0"/>
+          <g class="s-agent" style="--i:0"><circle cx="262" cy="51" r="20"/><circle class="s-head" cx="262" cy="46" r="6"/><path class="s-body" d="M251 62c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="51" r="11"/><path d="M295 51l4 4 7-8"/></g></g>
+          <g class="s-agent" style="--i:1"><circle cx="262" cy="99" r="20"/><circle class="s-head" cx="262" cy="94" r="6"/><path class="s-body" d="M251 110c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="99" r="11"/><path d="M295 99l4 4 7-8"/></g></g>
+          <g class="s-agent" style="--i:2"><circle cx="262" cy="147" r="20"/><circle class="s-head" cx="262" cy="142" r="6"/><path class="s-body" d="M251 158c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="147" r="11"/><path d="M295 147l4 4 7-8"/></g></g>
+        </svg>
+        <svg class="scene" data-scene="2" viewBox="0 0 360 200">
+          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
+          <g class="s-kpi" style="--i:0"><rect x="24" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="36" y="38" width="46" height="8" rx="4"/><rect class="s-k2" x="36" y="52" width="70" height="6" rx="3"/></g>
+          <g class="s-kpi" style="--i:1"><rect x="132" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="144" y="38" width="38" height="8" rx="4"/><rect class="s-k2" x="144" y="52" width="60" height="6" rx="3"/></g>
+          <g class="s-kpi" style="--i:2"><rect x="240" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="252" y="38" width="52" height="8" rx="4"/><rect class="s-k2" x="252" y="52" width="66" height="6" rx="3"/></g>
+          <path class="s-grid" d="M24 100h312M24 130h312M24 160h312"/>
+          <path class="s-line" pathLength="1" d="M28 164C60 158 74 150 96 146s40 4 64-10 40-22 66-24 46-6 64-26 24-14 42-18"/>
+          <circle class="s-dot" cx="332" cy="68" r="6"/>
+        </svg>
+        <svg class="scene" data-scene="3" viewBox="0 0 360 200">
+          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
+          <g class="s-globe"><circle cx="118" cy="104" r="64"/><path d="M54 104h128M118 40c-26 30-26 98 0 128M118 40c26 30 26 98 0 128M66 72h104M66 136h104"/></g>
+          <path class="s-route" pathLength="1" d="M70 122C110 30 190 30 238 96"/>
+          <g class="s-ship"><rect x="-14" y="-8" width="28" height="12" rx="2"/><path d="M-18 4h36l-6 7h-24z"/></g>
+          <g class="s-doc"><rect x="238" y="72" width="88" height="104" rx="10"/><path d="M252 96h60M252 114h48M252 132h56M252 150h36"/><g class="s-ok"><circle cx="318" cy="166" r="14"/><path d="M311 166l5 5 9-10"/></g></g>
+        </svg>
+      </figure>
     </div>
   </section>
 
@@ -235,7 +290,7 @@
     <div class="now__text">
       <h2 class="section__title" id="now-title" data-i18n="now.title">These days</h2>
       <ul class="now__list">
-        <li><b data-i18n="now.1.t">Studying international trade and logistics</b><span data-i18n="now.1.d">For years I have helped people on the other side of the world through a screen. Now I want to understand how goods and deals make that same journey, so I study it at Hitit University alongside work.</span></li>
+        <li><b data-i18n="now.1.t">Studying international trade and logistics</b><span data-i18n="now.1.d">For years I have helped people on the other side of the world through a screen. Now I want to understand how goods and deals make that same journey, so I study it alongside work.</span></li>
         <li><b data-i18n="now.2.t">Building Tamga</b><span data-i18n="now.2.d">Turning what I learn about trade into a product: AI that reads trade documents and flags mismatches and missing papers.</span></li>
         <li><b data-i18n="now.3.t">Learning Spanish</b><span data-i18n="now.3.d">Slowly and steadily. Fluency is the goal.</span></li>
         <li><b data-i18n="now.4.t">Tinkering with an ESP32</b><span data-i18n="now.4.d">A little sticker printer that listens to kids and prints what they ask for.</span></li>
@@ -266,6 +321,13 @@
     <div class="map">
       <div class="map__svg" data-map aria-hidden="true"></div>
       <div class="map__tip" data-map-tip hidden></div>
+      <div class="map__card" data-map-card hidden aria-live="polite">
+        <p class="map__card-name" data-map-name></p>
+        <p class="map__card-count" data-map-count></p>
+        <p class="map__card-meta" data-map-meta></p>
+      </div>
+      <button class="map__reset btn btn--ghost btn--sm" type="button" data-map-reset hidden><span data-i18n="map.reset">Show the whole world</span></button>
+      <p class="map__hint" data-i18n="map.hint">Tap a country to zoom in and see its visits</p>
       <div class="map__scale" data-visit-scale hidden><span data-i18n="visits.fewer">fewer</span><i></i><span data-i18n="visits.more">more</span></div>
     </div>
     <ol class="visits__top" data-visit-top></ol>

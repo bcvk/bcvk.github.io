@@ -128,7 +128,7 @@
       ],
       [
         "Neben der Arbeit",
-        "Ich studiere Internationalen Handel und Logistik an der Hitit-Universität und baue in meiner Freizeit an Tamga, meinem eigenen Nebenprojekt."
+        "Ich studiere Internationalen Handel und Logistik und baue in meiner Freizeit an Tamga, meinem eigenen Nebenprojekt."
       ]
     ],
     "projects.title": "Was ich gebaut habe",
@@ -183,7 +183,7 @@
     "cmd.tune": "Schlag mir einen Song vor",
     "now.title": "Gerade",
     "now.1.t": "Ich studiere Internationalen Handel und Logistik",
-    "now.1.d": "Seit Jahren helfe ich Menschen am anderen Ende der Welt über einen Bildschirm. Jetzt will ich verstehen, wie Waren und Geschäfte dieselbe Reise machen, deshalb studiere ich neben der Arbeit an der Hitit-Universität.",
+    "now.1.d": "Seit Jahren helfe ich Menschen am anderen Ende der Welt über einen Bildschirm. Jetzt will ich verstehen, wie Waren und Geschäfte dieselbe Reise machen, deshalb studiere ich das neben der Arbeit.",
     "now.2.t": "Ich baue Tamga",
     "now.2.d": "Was ich über Handel lerne, wird zu einem Produkt: eine KI, die Handelsdokumente liest und Unstimmigkeiten und fehlende Papiere markiert.",
     "now.3.t": "Ich lerne Spanisch",
@@ -300,7 +300,14 @@
     "app.countries": "Verfügbar in {n} Ländern",
     "app.get": "Im App Store laden",
     "app.platforms": "iPhone und Apple Watch",
-    "app.free": "Kostenlos, mit Premium"
+    "app.free": "Kostenlos, mit Premium",
+    "lang.suggested": "Für dich vorgeschlagen",
+    "map.hint": "Tippe auf ein Land, um hineinzuzoomen und die Besuche zu sehen",
+    "map.rank": "Nr. {n} von {t}",
+    "map.share": "{p} % aller Besuche",
+    "map.reset": "Ganze Welt zeigen",
+    "board.lanewait": "{n} warten",
+    "map.none": "Von hier gab es noch keinen Besuch. Du könntest der Erste sein."
   },
   "P": [
     {

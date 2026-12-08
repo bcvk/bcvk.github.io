@@ -128,7 +128,7 @@
       ],
       [
         "Poza pracą",
-        "Studiuję handel międzynarodowy i logistykę na Uniwersytecie Hitit, a w wolnym czasie rozwijam Tamgę, mój własny projekt po godzinach."
+        "Studiuję handel międzynarodowy i logistykę, a w wolnym czasie rozwijam Tamgę, mój własny projekt po godzinach."
       ]
     ],
     "projects.title": "Co zbudowałem",
@@ -183,7 +183,7 @@
     "cmd.tune": "Poleć mi piosenkę",
     "now.title": "Ostatnio",
     "now.1.t": "Studiuję handel międzynarodowy i logistykę",
-    "now.1.d": "Od lat pomagam ludziom po drugiej stronie świata przez ekran. Teraz chcę zrozumieć, jak towary i transakcje odbywają tę samą podróż, więc obok pracy studiuję to na Uniwersytecie Hitit.",
+    "now.1.d": "Od lat pomagam ludziom po drugiej stronie świata przez ekran. Teraz chcę zrozumieć, jak towary i transakcje odbywają tę samą podróż, więc obok pracy to studiuję.",
     "now.2.t": "Buduję Tamgę",
     "now.2.d": "Zamieniam to, czego uczę się o handlu, w produkt: AI, która czyta dokumenty handlowe i wyłapuje niezgodności oraz brakujące papiery.",
     "now.3.t": "Uczę się hiszpańskiego",
@@ -300,7 +300,14 @@
     "app.countries": "Dostępna w {n} krajach",
     "app.get": "Pobierz z App Store",
     "app.platforms": "iPhone i Apple Watch",
-    "app.free": "Za darmo, z opcją Premium"
+    "app.free": "Za darmo, z opcją Premium",
+    "lang.suggested": "Proponowany dla ciebie",
+    "map.hint": "Dotknij kraju, aby go przybliżyć i zobaczyć wizyty",
+    "map.rank": "Nr {n} z {t}",
+    "map.share": "{p}% wszystkich wizyt",
+    "map.reset": "Pokaż cały świat",
+    "board.lanewait": "Czeka: {n}",
+    "map.none": "Stąd nie było jeszcze wizyt. Możesz być pierwszy."
   },
   "P": [
     {

@@ -128,7 +128,7 @@
       ],
       [
         "Di luar pekerjaan",
-        "Aku kuliah perdagangan internasional dan logistik di Universitas Hitit, dan di waktu luang aku membangun Tamga, proyek sampinganku sendiri."
+        "Aku kuliah perdagangan internasional dan logistik, dan di waktu luang aku membangun Tamga, proyek sampinganku sendiri."
       ]
     ],
     "projects.title": "Yang sudah kubuat",
@@ -183,7 +183,7 @@
     "cmd.tune": "Rekomendasikan aku lagu",
     "now.title": "Belakangan ini",
     "now.1.t": "Kuliah perdagangan internasional dan logistik",
-    "now.1.d": "Bertahun-tahun aku membantu orang di belahan dunia lain lewat layar. Sekarang aku ingin memahami bagaimana barang dan kesepakatan menempuh perjalanan yang sama, jadi aku mempelajarinya di Universitas Hitit sambil bekerja.",
+    "now.1.d": "Bertahun-tahun aku membantu orang di belahan dunia lain lewat layar. Sekarang aku ingin memahami bagaimana barang dan kesepakatan menempuh perjalanan yang sama, jadi aku mempelajarinya sambil bekerja.",
     "now.2.t": "Membangun Tamga",
     "now.2.d": "Mengubah yang kupelajari soal perdagangan menjadi produk: AI yang membaca dokumen perdagangan dan menandai ketidaksesuaian serta dokumen yang kurang.",
     "now.3.t": "Belajar bahasa Spanyol",
@@ -300,7 +300,14 @@
     "app.countries": "Tersedia di {n} negara",
     "app.get": "Unduh di App Store",
     "app.platforms": "iPhone dan Apple Watch",
-    "app.free": "Gratis, dengan Premium"
+    "app.free": "Gratis, dengan Premium",
+    "lang.suggested": "Disarankan untukmu",
+    "map.hint": "Ketuk sebuah negara untuk memperbesar dan melihat kunjungannya",
+    "map.rank": "No. {n} dari {t}",
+    "map.share": "{p}% dari semua kunjungan",
+    "map.reset": "Tampilkan seluruh dunia",
+    "board.lanewait": "{n} menunggu",
+    "map.none": "Belum ada kunjungan dari sini. Kamu bisa jadi yang pertama."
   },
   "P": [
     {

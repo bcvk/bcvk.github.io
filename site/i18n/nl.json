@@ -128,7 +128,7 @@
       ],
       [
         "Naast mijn werk",
-        "Ik studeer internationale handel en logistiek aan de Hitit Universiteit en in mijn vrije tijd bouw ik Tamga, mijn eigen zijproject."
+        "Ik studeer internationale handel en logistiek en in mijn vrije tijd bouw ik Tamga, mijn eigen zijproject."
       ]
     ],
     "projects.title": "Wat ik heb gebouwd",
@@ -183,7 +183,7 @@
     "cmd.tune": "Tip me een nummer",
     "now.title": "Tegenwoordig",
     "now.1.t": "Internationale handel en logistiek studeren",
-    "now.1.d": "Al jaren help ik mensen aan de andere kant van de wereld via een scherm. Nu wil ik begrijpen hoe goederen en deals diezelfde reis maken, dus studeer ik het naast mijn werk aan de Hitit Universiteit.",
+    "now.1.d": "Al jaren help ik mensen aan de andere kant van de wereld via een scherm. Nu wil ik begrijpen hoe goederen en deals diezelfde reis maken, dus studeer ik het naast mijn werk.",
     "now.2.t": "Tamga bouwen",
     "now.2.d": "Wat ik over handel leer, omzetten in een product: AI die handelsdocumenten leest en afwijkingen en ontbrekende papieren signaleert.",
     "now.3.t": "Spaans leren",
@@ -300,7 +300,14 @@
     "app.countries": "Beschikbaar in {n} landen",
     "app.get": "Download in de App Store",
     "app.platforms": "iPhone en Apple Watch",
-    "app.free": "Gratis, met Premium"
+    "app.free": "Gratis, met Premium",
+    "lang.suggested": "Voorgesteld voor jou",
+    "map.hint": "Tik op een land om in te zoomen en de bezoeken te zien",
+    "map.rank": "Nr. {n} van {t}",
+    "map.share": "{p}% van alle bezoeken",
+    "map.reset": "Hele wereld tonen",
+    "board.lanewait": "{n} wachtend",
+    "map.none": "Nog geen bezoeken vanaf hier. Jij kunt de eerste zijn."
   },
   "P": [
     {

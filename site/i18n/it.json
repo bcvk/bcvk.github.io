@@ -128,7 +128,7 @@
       ],
       [
         "Fuori dal lavoro",
-        "Studio Commercio internazionale e logistica all’Università Hitit e nel tempo libero costruisco Tamga, il mio progetto personale."
+        "Studio Commercio internazionale e logistica e nel tempo libero costruisco Tamga, il mio progetto personale."
       ]
     ],
     "projects.title": "Cose che ho costruito",
@@ -183,7 +183,7 @@
     "cmd.tune": "Consigliami una canzone",
     "now.title": "In questo periodo",
     "now.1.t": "Studio commercio internazionale e logistica",
-    "now.1.d": "Da anni aiuto persone dall’altra parte del mondo attraverso uno schermo. Ora voglio capire come merci e accordi fanno lo stesso viaggio, così lo studio all’Università Hitit mentre lavoro.",
+    "now.1.d": "Da anni aiuto persone dall’altra parte del mondo attraverso uno schermo. Ora voglio capire come merci e accordi fanno lo stesso viaggio, così lo studio mentre lavoro.",
     "now.2.t": "Costruisco Tamga",
     "now.2.d": "Trasformare ciò che imparo sul commercio in un prodotto: un’IA che legge i documenti commerciali e segnala incongruenze e documenti mancanti.",
     "now.3.t": "Imparo lo spagnolo",
@@ -300,7 +300,14 @@
     "app.countries": "Disponibile in {n} paesi",
     "app.get": "Scarica sull’App Store",
     "app.platforms": "iPhone e Apple Watch",
-    "app.free": "Gratis, con Premium"
+    "app.free": "Gratis, con Premium",
+    "lang.suggested": "Suggerita per te",
+    "map.hint": "Tocca un paese per ingrandire e vedere le visite",
+    "map.rank": "N. {n} su {t}",
+    "map.share": "{p}% di tutte le visite",
+    "map.reset": "Mostra tutto il mondo",
+    "board.lanewait": "{n} in attesa",
+    "map.none": "Ancora nessuna visita da qui. Potresti essere il primo."
   },
   "P": [
     {

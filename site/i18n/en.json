@@ -128,7 +128,7 @@
       ],
       [
         "Outside work",
-        "I study international trade and logistics at Hitit University and build Tamga, my own side project, in my free time."
+        "I study international trade and logistics and build Tamga, my own side project, in my free time."
       ]
     ],
     "projects.title": "Things I've built",
@@ -183,7 +183,7 @@
     "cmd.tune": "Suggest me a song",
     "now.title": "These days",
     "now.1.t": "Studying international trade and logistics",
-    "now.1.d": "For years I have helped people on the other side of the world through a screen. Now I want to understand how goods and deals make that same journey, so I study it at Hitit University alongside work.",
+    "now.1.d": "For years I have helped people on the other side of the world through a screen. Now I want to understand how goods and deals make that same journey, so I study it alongside work.",
     "now.2.t": "Building Tamga",
     "now.2.d": "Turning what I learn about trade into a product: AI that reads trade documents and flags mismatches and missing papers.",
     "now.3.t": "Learning Spanish",
@@ -300,7 +300,14 @@
     "app.countries": "Live in {n} countries",
     "app.get": "Download on the App Store",
     "app.platforms": "iPhone and Apple Watch",
-    "app.free": "Free, with Premium"
+    "app.free": "Free, with Premium",
+    "lang.suggested": "Suggested for you",
+    "map.hint": "Tap a country to zoom in and see its visits",
+    "map.rank": "No. {n} of {t}",
+    "map.share": "{p}% of all visits",
+    "map.reset": "Show the whole world",
+    "board.lanewait": "{n} waiting",
+    "map.none": "No visits from here yet. You could be the first."
   },
   "P": [
     {
