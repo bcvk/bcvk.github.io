@@ -7,11 +7,15 @@ const STOREFRONTS = new Set(['tr', 'us']);
 
 async function load(country) {
   try {
-    const r = await fetch(`https://itunes.apple.com/lookup?id=${APP_ID}&country=${country}`, { headers: { Accept: 'application/json' } });
-    if (!r.ok) return json({ ok: false, reason: 'upstream' }, 502);
+    const r = await fetch(`https://itunes.apple.com/lookup?id=${APP_ID}&country=${country}&entity=software`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'burak.pm app card (+https://burak.pm)' },
+      cf: { cacheTtl: 3600, cacheEverything: true }
+    });
+    // Failures answer 200 with ok:false: the card simply keeps its static text.
+    if (!r.ok) return json({ ok: false, reason: 'upstream', status: r.status });
     const d = await r.json();
     const app = d && d.results && d.results[0];
-    if (!app) return json({ ok: false, reason: 'missing' }, 404);
+    if (!app) return json({ ok: false, reason: 'missing' });
     const icon = String(app.artworkUrl512 || app.artworkUrl100 || '');
     return json({
       ok: true,
@@ -24,7 +28,7 @@ async function load(country) {
       url: `https://apps.apple.com/${country === 'tr' ? 'tr/' : ''}app/id${APP_ID}`
     });
   } catch (e) {
-    return json({ ok: false, reason: 'error' }, 502);
+    return json({ ok: false, reason: 'error', message: String(e && e.message || e).slice(0, 120) });
   }
 }
 
