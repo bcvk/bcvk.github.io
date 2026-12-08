@@ -302,12 +302,15 @@
     "app.platforms": "iPhone と Apple Watch",
     "app.free": "無料(Premium あり)",
     "lang.suggested": "あなたへのおすすめ",
-    "map.hint": "国をタップすると拡大して訪問数を表示します",
+    "map.hint": "ドラッグで地球儀を回し、国をタップすると訪問数を表示します",
     "map.rank": "{t} か国中 {n} 位",
     "map.share": "全訪問の {p}%",
     "map.reset": "世界全体を表示",
     "board.lanewait": "{n} 件待ち",
-    "map.none": "ここからの訪問はまだありません。最初の訪問者になれます。"
+    "map.none": "ここからの訪問はまだありません。最初の訪問者になれます。",
+    "map.zin": "拡大",
+    "map.zout": "縮小",
+    "map.globe": "訪問者の国を示す地球儀。矢印キーで回転、プラスとマイナスで拡大縮小します。"
   },
   "P": [
     {

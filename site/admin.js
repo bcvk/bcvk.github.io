@@ -103,10 +103,12 @@
     'click-cta-work': 'Üstteki ana düğme', 'click-cta-contact': 'Üstteki "Bana yaz"', 'click-project-dash': 'Ekip araçları kartı', 'click-project-chip': 'Çipik kartı', 'click-project-minik': 'Minik Kalp kartı', 'click-project-tamga': 'Tamga kartı',
     'click-tune': 'Şarkı öner düğmesi', 'click-tune-send': 'Şarkı önerisi gönder', 'click-booking': 'Görüşme ayarla', 'click-linkedin': 'LinkedIn', 'click-github': 'GitHub', 'click-contact-send': 'Mesaj gönder' };
   loaders.overview = async (panel) => {
-    const d = await get('overview');
+    const [d, st, sec] = await Promise.all([get('overview'), get('stats?days=30').catch(() => null), get('security').catch(() => null)]);
+    if (sec) { const n = sec.day.filter((r) => BAD.has(r.kind)).reduce((a, r) => a + r.n, 0); $('[data-badge="security"]').textContent = n ? `(${n})` : ''; }
     badges(d.counts);
     const total = d.visits.reduce((a, v) => a + v.count, 0);
     panel.replaceChildren(
+      st ? h('div', { class: 'acard' }, h('h2', { text: 'Son 30 gün' }), lineChart([{ label: 'Ziyaret', data: series(st.from, st.days, st.visitsDaily) }, { label: 'Etkileşimli', data: series(st.from, st.days, st.eventsDaily) }], { height: 170 })) : null,
       h('div', { class: 'admin__grid' },
         h('div', { class: 'acard' }, h('h2', { text: 'Durum' }),
           h('p', { class: d.health.ok ? 'ok' : 'bad', text: d.health.ok ? 'Her şey çalışıyor' : 'Dikkat gereken bir şey var' }),
@@ -116,11 +118,10 @@
           h('button', { class: 'btn btn--ghost', type: 'button', text: 'Mesajlara git', onclick: () => openTab('messages') })),
         h('div', { class: 'acard' }, h('h2', { text: 'Şarkı önerileri' }), h('span', { class: 'big', text: d.counts.pending }), h('p', { text: `bekliyor, ${d.counts.approved} tanesi listede` }),
           h('button', { class: 'btn btn--ghost', type: 'button', text: 'Önerilere git', onclick: () => openTab('songs') })),
-        h('div', { class: 'acard' }, h('h2', { text: 'Ziyaretler' }), h('span', { class: 'big', text: total.toLocaleString('tr-TR') }), h('p', { text: `${d.visits.length} ülkeden` })),
-        h('div', { class: 'acard' }, h('h2', { text: 'Etkileşim (son 30 gün)' }),
-          (d.events || []).length
-            ? h('ul', { class: 'checks' }, d.events.map((ev) => h('li', {}, h('span', { text: EVENT_LABELS[ev.name] || ev.name }), h('span', { text: Number(ev.n).toLocaleString('tr-TR') }))))
-            : h('p', { text: 'Henüz veri yok.' })),
+        h('div', { class: 'acard' }, h('h2', { text: 'Ziyaretler' }), h('span', { class: 'big', text: total.toLocaleString('tr-TR') }), h('p', { text: `${d.visits.length} ülkeden` }),
+          h('button', { class: 'btn btn--ghost', type: 'button', text: 'Analitiğe git', onclick: () => openTab('analytics') })),
+        sec ? h('div', { class: 'acard' }, h('h2', { text: 'Güvenlik (24 saat)' }), h('span', { class: 'big', text: sec.day.filter((r) => BAD.has(r.kind)).reduce((a, r) => a + r.n, 0) }), h('p', { text: 'engellenen deneme' }),
+          h('button', { class: 'btn btn--ghost', type: 'button', text: 'Kayda git', onclick: () => openTab('security') })) : null,
         h('div', { class: 'acard' }, h('h2', { text: 'Spotify' }),
           h('p', { text: d.spotify.connected ? `Bağlı${d.spotify.user ? ': ' + d.spotify.user.name : ''}` : 'Bağlı değil' }),
           h('p', { text: d.spotify.panelToken ? 'Çalma listesi yetkisi var.' : 'Öneri eklemek için Ayarlar sekmesinden yeniden bağla.' })),
@@ -130,29 +131,168 @@
     );
   };
 
+  /* -------------------------------------------------------------- charts */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, ...kids) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v);
+    kids.flat().forEach((c) => { if (c != null) el.append(c.nodeType ? c : document.createTextNode(String(c))); });
+    return el;
+  }
+  const num = (n) => Number(n || 0).toLocaleString('tr-TR');
+  const flag = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : '');
+  const dayFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // Every day in the range, so quiet days show as zero instead of disappearing.
+  function series(from, days, rows, key = 'n') {
+    const m = Object.fromEntries((rows || []).map((r) => [r.day, Number(r[key] || 0)]));
+    const start = Date.parse(from + 'T00:00:00Z');
+    return Array.from({ length: days }, (_, i) => { const d = new Date(start + i * 86_400_000).toISOString().slice(0, 10); return { day: d, n: m[d] || 0 }; });
+  }
+  // Area chart with up to two lines and a hover readout.
+  function lineChart(lines, { height = 220 } = {}) {
+    const W = innerWidth < 640 ? 420 : 760, H = innerWidth < 640 ? Math.round(height * 0.8) : height, P = { l: 36, r: 12, t: 14, b: 26 };
+    const n = lines[0].data.length, max = Math.max(1, ...lines.flatMap((l) => l.data.map((d) => d.n)));
+    const nice = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / nice) * nice || 1;
+    const x = (i) => P.l + (n === 1 ? 0 : (i / (n - 1)) * (W - P.l - P.r)), y = (v) => P.t + (1 - v / top) * (H - P.t - P.b);
+    const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': lines.map((l) => l.label).join(', ') });
+    [0, 0.5, 1].forEach((k) => { const v = Math.round(top * k); svg.append(sv('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'chart__grid' }), sv('text', { x: P.l - 6, y: y(v) + 4, class: 'chart__axis', 'text-anchor': 'end' }, num(v))); });
+    const ticks = Math.min(6, n);
+    for (let k = 0; k < ticks; k++) { const i = Math.round((k / Math.max(1, ticks - 1)) * (n - 1)); svg.append(sv('text', { x: x(i), y: H - 6, class: 'chart__axis', 'text-anchor': k === 0 ? 'start' : k === ticks - 1 ? 'end' : 'middle' }, dayFmt.format(new Date(lines[0].data[i].day + 'T00:00:00Z')))); }
+    lines.forEach((l, li) => {
+      const pts = l.data.map((d, i) => [x(i), y(d.n)]);
+      const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      if (li === 0) svg.append(sv('path', { d: `${path}L${x(n - 1)} ${y(0)}L${x(0)} ${y(0)}Z`, class: 'chart__area' }));
+      svg.append(sv('path', { d: path, class: 'chart__line chart__line--' + li }));
+    });
+    const guide = sv('line', { y1: P.t, y2: H - P.b, class: 'chart__guide', visibility: 'hidden' });
+    svg.append(guide);
+    const wrap = h('div', { class: 'chart-wrap' }, svg), tip = h('div', { class: 'chart__tip', hidden: true });
+    wrap.append(tip);
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
+      const i = Math.max(0, Math.min(n - 1, Math.round(((px - P.l) / (W - P.l - P.r)) * (n - 1))));
+      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('visibility', 'visible');
+      tip.replaceChildren(h('b', { text: dayFmt.format(new Date(lines[0].data[i].day + 'T00:00:00Z')) }), ...lines.map((l, li) => h('span', { class: 'chart__key chart__key--' + li, text: `${l.label}: ${num(l.data[i].n)}` })));
+      tip.hidden = false; tip.style.left = Math.min(r.width - 170, Math.max(0, (x(i) / W) * r.width + 10)) + 'px';
+    });
+    svg.addEventListener('pointerleave', () => { tip.hidden = true; guide.setAttribute('visibility', 'hidden'); });
+    return h('div', {}, wrap, h('div', { class: 'chart__legend' }, lines.map((l, li) => h('span', { class: 'chart__key chart__key--' + li, text: l.label }))));
+  }
+  // Horizontal bars, biggest first.
+  function bars(rows, label, { pctOf } = {}) {
+    const max = Math.max(1, ...rows.map((r) => r.n));
+    if (!rows.length) return h('p', { class: 'admin__note', text: 'Bu aralıkta veri yok.' });
+    return h('ul', { class: 'bars' }, rows.map((r) => h('li', {},
+      h('span', { class: 'bars__label', text: label(r) }),
+      h('span', { class: 'bars__track' }, h('i', { style: `width:${Math.max(2, (r.n / max) * 100)}%` })),
+      h('span', { class: 'bars__n', text: num(r.n) + (pctOf ? ` · %${Math.round((r.n / Math.max(1, pctOf)) * 100)}` : '') }))));
+  }
+  function kpi(title, value, sub, tone) {
+    return h('div', { class: 'acard kpi-card' }, h('h2', { text: title }), h('span', { class: 'big', text: value }), sub ? h('p', { class: tone || '', text: sub }) : null);
+  }
+  function download(name, rows) {
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })), download: name });
+    document.body.append(a); a.click(); a.remove();
+  }
+
+  /* -------------------------------------------------------------- analytics */
+  let period = 30;
+  const LANG_NAMES = { en: 'İngilizce', tr: 'Türkçe', de: 'Almanca', es: 'İspanyolca', fr: 'Fransızca', it: 'İtalyanca', nl: 'Felemenkçe', pl: 'Lehçe', pt: 'Portekizce', ru: 'Rusça', uk: 'Ukraynaca', ar: 'Arapça', hi: 'Hintçe', id: 'Endonezce', ja: 'Japonca', ko: 'Korece', zh: 'Çince' };
+  loaders.analytics = async (panel) => {
+    const d = await get('stats?days=' + period);
+    const visits = series(d.from, d.days, d.visitsDaily), loads = series(d.from, d.days, d.eventsDaily);
+    const total = visits.reduce((a, v) => a + v.n, 0), inter = loads.reduce((a, v) => a + v.n, 0);
+    const change = d.prevVisits ? Math.round(((total - d.prevVisits) / d.prevVisits) * 100) : null;
+    const msgs = (d.msgDaily || []).reduce((a, r) => a + Number(r.n || 0), 0), spamN = (d.msgDaily || []).reduce((a, r) => a + Number(r.spam || 0), 0);
+    const songsN = (d.songDaily || []).reduce((a, r) => a + Number(r.n || 0), 0);
+    const blocked = (d.security || []).filter((r) => !/^log/.test(r.kind)).reduce((a, r) => a + r.n, 0);
+    const ev = Object.fromEntries((d.eventNames || []).map((r) => [r.name, r.n]));
+    const views = ['work', 'path', 'projects', 'now', 'visits', 'contact'].map((k) => ({ name: 'view-' + k, n: ev['view-' + k] || 0 }));
+    const clicks = (d.eventNames || []).filter((r) => r.name.startsWith('click-'));
+    const sendRate = ev['view-contact'] ? Math.round(((ev['click-contact-send'] || 0) / ev['view-contact']) * 100) : 0;
+    const chips = h('div', { class: 'admin__tabs' }, [7, 30, 90, 365].map((n) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(n === period), text: n === 365 ? '1 yıl' : `${n} gün`, onclick: () => { period = n; loaders.analytics(panel); } })),
+      h('button', { class: 'chip', type: 'button', text: 'CSV indir', onclick: () => download(`burak-pm-analitik-${d.from}.csv`, [['gün', 'ziyaret', 'etkileşimli ziyaret'], ...visits.map((v, i) => [v.day, v.n, loads[i].n]), [], ['ülke', 'ziyaret'], ...d.countries.map((c) => [c.country, c.n])]) }));
+    panel.replaceChildren(chips,
+      h('div', { class: 'admin__grid' },
+        kpi('Ziyaret', num(total), change === null ? 'önceki dönemle kıyas yok' : `önceki ${d.days} güne göre ${change >= 0 ? '+' : ''}%${change}`, change === null ? '' : change >= 0 ? 'ok' : 'bad'),
+        kpi('Etkileşimli ziyaret', num(inter), total ? `ziyaretlerin %${Math.min(100, Math.round((inter / total) * 100))} kadarı sayfayla etkileşti` : ''),
+        kpi('Ülke', num(d.countries.length), d.countries[0] ? `en çok ${flag(d.countries[0].country)} ${region(d.countries[0].country)}` : ''),
+        kpi('Mesaj', num(msgs), spamN ? `${num(spamN)} tanesi spam klasöründe` : 'spam yok'),
+        kpi('Şarkı önerisi', num(songsN), ''),
+        kpi('Engellenen deneme', num(blocked), 'spam, bot ve hatalı istekler', blocked ? '' : 'ok')),
+      h('div', { class: 'acard' }, h('h2', { text: 'Günlük ziyaret' }), lineChart([{ label: 'Ziyaret', data: visits }, { label: 'Etkileşimli', data: loads }])),
+      h('div', { class: 'admin__cols' },
+        h('div', { class: 'acard' }, h('h2', { text: 'Ülkeler' }), bars(d.countries.slice(0, 12), (r) => `${flag(r.country)} ${region(r.country)}`, { pctOf: total })),
+        h('div', { class: 'acard' }, h('h2', { text: 'Site dili' }), bars((d.langs || []).map((r) => ({ ...r, n: r.n })), (r) => LANG_NAMES[r.lang] || r.lang, { pctOf: inter }))),
+      h('div', { class: 'admin__cols' },
+        h('div', { class: 'acard' }, h('h2', { text: 'Görülen bölümler' }), h('p', { text: 'Etkileşimli ziyaretlerin ne kadarı bölüme kadar indi.' }), bars(views, (r) => EVENT_LABELS[r.name] || r.name, { pctOf: inter })),
+        h('div', { class: 'acard' }, h('h2', { text: 'Basılan düğmeler' }), h('p', { text: `İletişim bölümünü görenlerin %${sendRate} kadarı mesaj gönderdi.` }), bars(clicks, (r) => EVENT_LABELS[r.name] || r.name))));
+  };
+
+  /* -------------------------------------------------------------- security */
+  const KIND = {
+    honeypot: 'Gizli tuzak alanı dolduruldu', too_fast: 'Form insan hızının üstünde gönderildi', captcha: 'Spam kontrolü geçilemedi', rate: 'Hız sınırına takıldı',
+    origin: 'Başka siteden gelen istek', spam: 'Spam içerik ayıklandı', login_request: 'Giriş bağlantısı istendi', login_ok: 'Panele giriş yapıldı',
+    login_bad_link: 'Geçersiz ya da kullanılmış giriş bağlantısı', login_denied: 'Giriş isteği reddedildi', logout: 'Çıkış yapıldı'
+  };
+  const KIND_SHORT = { honeypot: 'Bot tuzağı', too_fast: 'Çok hızlı form', captcha: 'Spam kontrolü', rate: 'Hız sınırı', origin: 'Yabancı site', spam: 'Spam içerik', login_request: 'Giriş isteği', login_ok: 'Giriş', login_bad_link: 'Geçersiz bağlantı', login_denied: 'Reddedilen giriş', logout: 'Çıkış' };
+  const ROUTE = { contact: 'İletişim formu', songs: 'Şarkı önerisi', admin: 'Yönetim paneli' };
+  const BAD = new Set(['honeypot', 'too_fast', 'captcha', 'rate', 'origin', 'spam', 'login_bad_link', 'login_denied']);
+  let secKind = '';
+  loaders.security = async (panel) => {
+    const d = await get('security' + (secKind ? '?kind=' + secKind : ''));
+    const dayBad = d.day.filter((r) => BAD.has(r.kind)).reduce((a, r) => a + r.n, 0);
+    $('[data-badge="security"]').textContent = dayBad ? `(${dayBad})` : '';
+    const CHECK = { turnstile: 'Turnstile spam kontrolü', sessionKey: 'Oturum imza anahtarı', ipKey: 'IP karma anahtarı', settingsKey: 'Ayar şifreleme anahtarı', mail: 'Mail gönderimi' };
+    const filters = h('div', { class: 'admin__tabs' }, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!secKind), text: 'Hepsi', onclick: () => { secKind = ''; loaders.security(panel); } }),
+      Object.entries(KIND).map(([k, v]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(secKind === k), text: KIND_SHORT[k] || k, title: v, onclick: () => { secKind = k; loaders.security(panel); } })));
+    panel.replaceChildren(
+      h('div', { class: 'admin__grid' },
+        h('div', { class: 'acard' }, h('h2', { text: 'Son 24 saat' }), h('span', { class: 'big', text: num(dayBad) }), h('p', { text: 'engellenen ya da ayıklanan deneme' }),
+          d.day.length ? h('ul', { class: 'checks' }, d.day.map((r) => h('li', {}, h('span', { text: KIND[r.kind] || r.kind }), h('span', { class: BAD.has(r.kind) ? 'bad' : '', text: num(r.n) })))) : null),
+        h('div', { class: 'acard' }, h('h2', { text: 'Korumalar' }),
+          h('ul', { class: 'checks' },
+            Object.entries(d.checks).map(([k, v]) => h('li', {}, h('span', { text: CHECK[k] || k }), h('span', { class: v ? 'ok' : 'bad', text: v ? 'açık' : 'eksik' }))),
+            h('li', {}, h('span', { text: 'Bot tuzağı ve süre kontrolü' }), h('span', { class: 'ok', text: 'açık' })),
+            h('li', {}, h('span', { text: 'İçerik spam filtresi' }), h('span', { class: 'ok', text: 'açık' })),
+            h('li', {}, h('span', { text: 'Bekleyen giriş bağlantısı' }), h('span', { text: num(d.liveLinks) })))),
+        h('div', { class: 'acard' }, h('h2', { text: 'Son girişler' }),
+          d.logins.length ? h('ul', { class: 'checks' }, d.logins.map((l) => h('li', {}, h('span', { text: `${flag(l.country)} ${l.detail || ''}` }), h('span', { text: when(l.at) })))) : h('p', { text: 'Kayıtlı giriş yok.' }),
+          h('p', { text: 'Tanımadığın bir giriş görürsen Ayarlar’dan çıkış yap; bütün oturumlar kapanır.' }))),
+      h('div', { class: 'acard' }, h('h2', { text: 'Güvenlik kaydı' }), h('p', { text: 'Son 90 gün. Yalnızca ülke tutulur, IP adresi tutulmaz.' }), filters,
+        d.items.length ? h('table', { class: 'vtable vtable--log' },
+          h('thead', {}, h('tr', {}, h('th', { text: 'Zaman' }), h('th', { text: 'Olay' }), h('th', { text: 'Nerede' }), h('th', { text: 'Ülke' }), h('th', { text: 'Ayrıntı' }))),
+          h('tbody', {}, d.items.map((r) => h('tr', { class: BAD.has(r.kind) ? 'is-bad' : '' }, h('td', { text: when(r.at) }), h('td', { text: KIND[r.kind] || r.kind }), h('td', { text: ROUTE[r.route] || r.route || '' }), h('td', { text: r.country ? `${flag(r.country)} ${r.country}` : '' }), h('td', { text: r.detail || '' })))))
+          : h('p', { text: 'Kayıt yok.' })));
+  };
+
   /* -------------------------------------------------------------- messages */
   const REASON = { collab: 'Birlikte çalışmak', role: 'Pozisyon ya da fırsat', automation: 'Otomasyon fikri', hello: 'Merhaba', call: 'Görüşme' };
+  let box = 'inbox';
   loaders.messages = async (panel) => {
-    const d = await get('messages');
-    const unread = d.items.filter((m) => !m.read_at).length;
-    $('[data-badge="messages"]').textContent = unread ? `(${unread})` : '';
-    if (!d.items.length) { panel.replaceChildren(h('p', { text: 'Henüz mesaj yok.' })); return; }
-    panel.replaceChildren(h('ul', { class: 'alist' }, d.items.map((m) => {
-      const li = h('li', { class: 'aitem' + (m.read_at ? '' : ' is-unread') },
-        h('div', { class: 'aitem__meta' },
-          h('b', { text: m.name }), h('span', { text: m.email }), h('span', { text: REASON[m.reason] || m.reason || '' }),
-          m.country ? h('span', { text: region(m.country) }) : null, h('span', { text: when(m.created_at) }),
-          m.notified ? null : h('span', { class: 'bad', text: 'maile gitmedi' })),
-        h('p', { class: 'aitem__body', text: m.body }),
-        h('div', { class: 'aitem__actions' },
-          h('a', { class: 'btn btn--solid', href: `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent('Re: burak.pm')}`, text: 'Yanıtla' }),
-          m.read_at ? null : h('button', { class: 'btn btn--ghost', type: 'button', text: 'Okundu', onclick: async () => { await post('messages/read', { id: m.id }); loaders.messages(panel); } }),
-          h('button', { class: 'btn btn--ghost btn--danger', type: 'button', text: 'Sil', onclick: async () => {
-            if (!confirm(`${m.name} adlı kişinin mesajı kalıcı olarak silinsin mi?`)) return;
-            const r = await post('messages/delete', { id: m.id }); toast(r.ok ? 'Silindi' : 'Silinemedi'); loaders.messages(panel);
-          } })));
-      return li;
-    })));
+    const d = await get('messages' + (box === 'spam' ? '?box=spam' : ''));
+    if (box === 'inbox') { const unread = d.items.filter((m) => !m.read_at).length; $('[data-badge="messages"]').textContent = unread ? `(${unread})` : ''; }
+    const tabs = h('div', { class: 'admin__tabs' },
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(box === 'inbox'), text: 'Gelen kutusu', onclick: () => { box = 'inbox'; loaders.messages(panel); } }),
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(box === 'spam'), text: `Spam (${d.spamCount || 0})`, onclick: () => { box = 'spam'; loaders.messages(panel); } }));
+    const act = (label, path, m, cls = 'btn btn--ghost', done = 'Tamam') => h('button', { class: cls, type: 'button', text: label, onclick: async () => { const r = await post(path, { id: m.id }); toast(r.ok ? done : 'Olmadı'); loaders.messages(panel); } });
+    if (!d.items.length) { panel.replaceChildren(tabs, h('p', { text: box === 'spam' ? 'Spam klasörü boş. Şüpheli mesajlar 30 gün burada durur, sonra silinir.' : 'Henüz mesaj yok.' })); return; }
+    panel.replaceChildren(tabs, box === 'spam' ? h('p', { class: 'admin__note', text: 'Bu mesajlar sana mail olarak gelmedi. 30 gün sonra kendiliğinden silinir.' }) : null, h('ul', { class: 'alist' }, d.items.map((m) => h('li', { class: 'aitem' + (m.read_at || m.spam ? '' : ' is-unread') + (m.spam ? ' is-spam' : '') },
+      h('div', { class: 'aitem__meta' },
+        h('b', { text: m.name }), h('span', { text: m.email }), h('span', { text: REASON[m.reason] || m.reason || '' }),
+        m.country ? h('span', { text: flag(m.country) + ' ' + region(m.country) }) : null, h('span', { text: when(m.created_at) }),
+        m.spam ? h('span', { class: 'bad', text: 'Spam nedeni: ' + m.spam }) : m.notified ? null : h('span', { class: 'bad', text: 'maile gitmedi' })),
+      h('p', { class: 'aitem__body', text: m.body }),
+      h('div', { class: 'aitem__actions' },
+        m.spam ? null : h('a', { class: 'btn btn--solid', href: `mailto:${encodeURIComponent(m.email).replace(/%40/g, '@')}?subject=${encodeURIComponent('Re: burak.pm')}`, text: 'Yanıtla' }),
+        m.spam ? act('Spam değil', 'messages/notspam', m, 'btn btn--solid', 'Gelen kutusuna taşındı') : null,
+        !m.spam && !m.read_at ? act('Okundu', 'messages/read', m) : null,
+        m.spam ? null : act('Spam olarak işaretle', 'messages/spam', m, 'btn btn--ghost', 'Spam klasörüne taşındı'),
+        h('button', { class: 'btn btn--ghost btn--danger', type: 'button', text: 'Sil', onclick: async () => {
+          if (!confirm(`${m.name} adlı kişinin mesajı kalıcı olarak silinsin mi?`)) return;
+          const r = await post('messages/delete', { id: m.id }); toast(r.ok ? 'Silindi' : 'Silinemedi'); loaders.messages(panel);
+        } }))))));
   };
 
   /* -------------------------------------------------------------- songs */
@@ -186,7 +326,7 @@
     panel.replaceChildren(h('div', { class: 'acard' },
       h('h2', { text: `${total.toLocaleString('tr-TR')} ziyaret, ${d.visits.length} ülke` }),
       h('table', { class: 'vtable' }, h('thead', {}, h('tr', {}, h('th', { text: 'Ülke' }), h('th', { text: 'Son ziyaret' }), h('th', { text: 'Ziyaret' }))),
-        h('tbody', {}, d.visits.map((v) => h('tr', {}, h('td', { text: region(v.country) }), h('td', { text: when(v.last_seen) }), h('td', { text: v.count.toLocaleString('tr-TR') })))))));
+        h('tbody', {}, d.visits.map((v) => h('tr', {}, h('td', { text: flag(v.country) + ' ' + region(v.country) }), h('td', { text: when(v.last_seen) }), h('td', { text: v.count.toLocaleString('tr-TR') })))))));
   };
 
   /* -------------------------------------------------------------- settings */

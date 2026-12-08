@@ -12,6 +12,7 @@ import { getSetting, setSetting, delSetting, setSecret, maintain } from '../../_
 import { runChecks } from '../../_lib/checks.js';
 import { sendMail, card } from '../../_lib/mail.js';
 import { userToken, forgetUserToken, api, exchangeCode, refreshToken } from '../../_lib/spotify.js';
+import { logSecurity, deviceOf } from '../../_lib/guard.js';
 
 const COOKIE = 'bp_admin';
 const SESSION_DAYS = 7;
@@ -59,7 +60,7 @@ function page(title, inner, status = 200) {
 async function login(env, request) {
   if (!env.ADMIN_SESSION_KEY || !env.DB) return json({ ok: false, error: 'unavailable' }, 503);
   const d = await readJson(request, 4000);
-  if (!d || !(await verifyTurnstile(env, String(d.token || ''), request, 'admin'))) return json({ ok: false, error: 'captcha' }, 400);
+  if (!d || !(await verifyTurnstile(env, String(d.token || ''), request, 'admin'))) { await logSecurity(env, request, 'captcha', 'admin'); return json({ ok: false, error: 'captcha' }, 400); }
   const now = Date.now();
   // Three links an hour per visitor. The shared cap counts only links that still work, so
   // strangers cannot lock the owner out: when it is reached, a usable link is already in the
@@ -67,8 +68,8 @@ async function login(env, request) {
   const who = await visitorKey(env, request, 'admin-login');
   const recent = await env.DB.prepare('SELECT SUM(CASE WHEN used_at IS NULL AND expires_at > ?3 THEN 1 ELSE 0 END) AS live, SUM(CASE WHEN who = ?2 THEN 1 ELSE 0 END) AS mine FROM admin_links WHERE created_at > ?1')
     .bind(now - 3600_000, who, now).first();
-  if (recent && who && recent.mine >= 3) return json({ ok: false, error: 'rate' }, 429);
-  if (recent && recent.live >= 5) return json({ ok: false, error: 'pending' }, 429);
+  if (recent && who && recent.mine >= 3) { await logSecurity(env, request, 'login_denied', 'admin', 'saatlik sınır'); return json({ ok: false, error: 'rate' }, 429); }
+  if (recent && recent.live >= 5) { await logSecurity(env, request, 'login_denied', 'admin', 'bekleyen bağlantılar'); return json({ ok: false, error: 'pending' }, 429); }
   const token = randomToken(32);
   await env.DB.prepare('INSERT INTO admin_links (h, created_at, expires_at, who) VALUES (?1, ?2, ?3, ?4)')
     .bind(await sha256(token), now, now + LINK_MINUTES * 60_000, who).run();
@@ -86,6 +87,7 @@ async function login(env, request) {
       foot: `İstek: ${where || 'bilinmiyor'} (${ip}). Bunu sen istemediysen bu maili yok say.`
     })
   });
+  await logSecurity(env, request, 'login_request', 'admin', deviceOf(request));
   return sent ? json({ ok: true }) : json({ ok: false, error: 'send' }, 502);
 }
 
@@ -104,6 +106,8 @@ async function verifyPost(env, request) {
   const now = Date.now();
   const r = await env.DB.prepare('UPDATE admin_links SET used_at = ?1 WHERE h = ?2 AND used_at IS NULL AND expires_at > ?1')
     .bind(now, await sha256(t)).run();
+  if (!r.meta.changes) await logSecurity(env, request, 'login_bad_link', 'admin');
+  else await logSecurity(env, request, 'login_ok', 'admin', deviceOf(request));
   if (!r.meta.changes) return page('Bağlantının süresi dolmuş', '<p>Bu bağlantı kullanılmış ya da süresi geçmiş. <a href="/admin">Yeni bağlantı iste</a>.</p>', 400);
   return new Response(null, { status: 303, headers: { Location: '/admin', 'Set-Cookie': sessionCookie(await makeSession(env), SESSION_DAYS * 86_400), 'Cache-Control': 'no-store' } });
 }
@@ -115,8 +119,8 @@ async function overview(env, ctx) {
   const [health, counts, visits, spotifyUser, playlistUrl, lastMaintain, lastIndexnow, fromPanel] = await Promise.all([
     runChecks(env),
     env.DB.prepare(`SELECT
-      (SELECT COUNT(*) FROM messages) AS messages,
-      (SELECT COUNT(*) FROM messages WHERE read_at IS NULL) AS unread,
+      (SELECT COUNT(*) FROM messages WHERE spam IS NULL) AS messages,
+      (SELECT COUNT(*) FROM messages WHERE read_at IS NULL AND spam IS NULL) AS unread,
       (SELECT COUNT(*) FROM songs WHERE status = 'pending') AS pending,
       (SELECT COUNT(*) FROM songs WHERE status = 'approved') AS approved`).first(),
     env.DB.prepare('SELECT country, count, last_seen FROM visits ORDER BY count DESC').all(),
@@ -143,11 +147,52 @@ async function overview(env, ctx) {
   });
 }
 
-async function messages(env) {
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+// Everything the analytics tab draws, for the last 7, 30 or 90 days.
+async function stats(env, url) {
+  const days = [7, 30, 90, 365].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
+  const now = Date.now(), from = isoDay(now - (days - 1) * 86_400_000), fromMs = Date.parse(from + 'T00:00:00Z');
+  const prevFrom = isoDay(now - (2 * days - 1) * 86_400_000);
+  const all = (sql, ...b) => env.DB.prepare(sql).bind(...b).all().then((r) => r.results).catch(() => []);
+  const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first().catch(() => null);
+  const [visitsDaily, countries, prev, eventsDaily, eventNames, langs, msgDaily, songDaily, sec] = await Promise.all([
+    all('SELECT day, SUM(count) AS n FROM visits_daily WHERE day >= ?1 GROUP BY day ORDER BY day', from),
+    all('SELECT country, SUM(count) AS n FROM visits_daily WHERE day >= ?1 GROUP BY country ORDER BY n DESC LIMIT 40', from),
+    one('SELECT SUM(count) AS n FROM visits_daily WHERE day >= ?1 AND day < ?2', prevFrom, from),
+    all("SELECT day, SUM(count) AS n FROM events WHERE name = 'load' AND day >= ?1 GROUP BY day ORDER BY day", from),
+    all('SELECT name, SUM(count) AS n FROM events WHERE day >= ?1 GROUP BY name ORDER BY n DESC', from),
+    all("SELECT lang, SUM(count) AS n FROM events WHERE name = 'load' AND day >= ?1 GROUP BY lang ORDER BY n DESC", from),
+    all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, SUM(spam IS NULL) AS n, SUM(spam IS NOT NULL) AS spam FROM messages WHERE created_at >= ?1 GROUP BY day", fromMs),
+    all("SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM songs WHERE created_at >= ?1 GROUP BY day", fromMs),
+    all('SELECT kind, COUNT(*) AS n FROM security_log WHERE at >= ?1 GROUP BY kind', fromMs)
+  ]);
+  return json({ ok: true, days, from, visitsDaily, countries, prevVisits: prev ? prev.n || 0 : 0, eventsDaily, eventNames, langs, msgDaily, songDaily, security: sec });
+}
+
+async function security(env, url) {
+  const kind = url.searchParams.get('kind');
+  const ok = /^[a-z_]{2,20}$/.test(kind || '');
+  const items = await env.DB.prepare(`SELECT id, at, kind, route, country, detail FROM security_log ${ok ? 'WHERE kind = ?1 ' : ''}ORDER BY at DESC LIMIT 300`)
+    .bind(...(ok ? [kind] : [])).all().then((r) => r.results).catch(() => []);
+  const since = Date.now() - 86_400_000;
+  const day = await env.DB.prepare('SELECT kind, COUNT(*) AS n FROM security_log WHERE at >= ?1 GROUP BY kind').bind(since).all().then((r) => r.results).catch(() => []);
+  const logins = await env.DB.prepare("SELECT at, country, detail FROM security_log WHERE kind = 'login_ok' ORDER BY at DESC LIMIT 10").all().then((r) => r.results).catch(() => []);
+  const links = await env.DB.prepare('SELECT COUNT(*) AS n FROM admin_links WHERE used_at IS NULL AND expires_at > ?1').bind(Date.now()).first().catch(() => null);
+  const checks = {
+    turnstile: !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY), sessionKey: !!env.ADMIN_SESSION_KEY, ipKey: !!env.IP_HASH_KEY,
+    settingsKey: !!env.SETTINGS_KEY, mail: !!env.RESEND_API_KEY
+  };
+  return json({ ok: true, items, day, logins, liveLinks: links ? links.n : 0, checks });
+}
+
+async function messages(env, url) {
+  const spam = url.searchParams.get('box') === 'spam';
   const { results } = await env.DB.prepare(
-    'SELECT id, created_at, reason, name, email, body, lang, country, notified, read_at FROM messages ORDER BY created_at DESC LIMIT 200'
+    `SELECT id, created_at, reason, name, email, body, lang, country, notified, read_at, spam FROM messages WHERE spam IS ${spam ? 'NOT ' : ''}NULL ORDER BY created_at DESC LIMIT 200`
   ).all();
-  return json({ ok: true, items: results });
+  const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE spam IS NOT NULL').first();
+  return json({ ok: true, items: results, spamCount: c ? c.n : 0 });
 }
 
 async function songs(env, url) {
@@ -286,7 +331,9 @@ export async function onRequest(ctx) {
   if (method === 'GET') {
     if (route === 'me') return json({ ok: true, exp: s.exp });
     if (route === 'overview') return overview(env, ctx);
-    if (route === 'messages') return messages(env);
+    if (route === 'messages') return messages(env, url);
+    if (route === 'stats') return stats(env, url);
+    if (route === 'security') return security(env, url);
     if (route === 'songs') return songs(env, url);
     if (route === 'spotify/connect') return spotifyConnect(env);
     if (route === 'spotify/callback') return spotifyCallback(env, request);
@@ -302,11 +349,20 @@ export async function onRequest(ctx) {
     // There is a single admin, so signing out always ends every session.
     case 'logout':
     case 'logout-all':
+      await logSecurity(env, request, 'logout', 'admin');
       await setSetting(env, 'admin_epoch', String(Number(await epoch(env)) + 1));
       return json({ ok: true }, 200, 'no-store', { 'Set-Cookie': sessionCookie('', 0) });
     case 'messages/read':
       if (id === null) break;
       await env.DB.prepare('UPDATE messages SET read_at = COALESCE(read_at, ?2) WHERE id = ?1').bind(id, Date.now()).run();
+      return json({ ok: true });
+    case 'messages/notspam':
+      if (id === null) break;
+      await env.DB.prepare('UPDATE messages SET spam = NULL WHERE id = ?1').bind(id).run();
+      return json({ ok: true });
+    case 'messages/spam':
+      if (id === null) break;
+      await env.DB.prepare("UPDATE messages SET spam = 'elle işaretlendi' WHERE id = ?1").bind(id).run();
       return json({ ok: true });
     case 'messages/delete':
       if (id === null) break;

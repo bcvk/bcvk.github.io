@@ -34,7 +34,8 @@ const DAY = 86_400_000;
 //   yesterday's "already counted" visit codes are deleted,
 //   declined songs are deleted after 30 days, old login links after a day,
 //   names and notes on decided songs are erased after 30 days,
-//   the anonymous section and button tally is deleted after six months.
+//   the anonymous section and button tally is deleted after six months,
+//   daily visit totals after 13 months, the security log after 90 days, spam after 30 days.
 export async function maintain(env, force = false) {
   const now = Date.now();
   if (!force) {
@@ -53,6 +54,10 @@ export async function maintain(env, force = false) {
   ]);
   // Kept out of the batch above so the privacy clean up still runs if this table is missing.
   await env.DB.prepare('DELETE FROM events WHERE day < ?1').bind(new Date(now - 180 * DAY).toISOString().slice(0, 10)).run().catch(() => {});
+  await env.DB.prepare('DELETE FROM visits_daily WHERE day < ?1').bind(new Date(now - 400 * DAY).toISOString().slice(0, 10)).run().catch(() => {});
+  await env.DB.prepare('DELETE FROM security_log WHERE at < ?1').bind(now - 90 * DAY).run().catch(() => {});
+  // Spam is kept a month for review, then deleted.
+  await env.DB.prepare('DELETE FROM messages WHERE spam IS NOT NULL AND created_at < ?1').bind(now - 30 * DAY).run().catch(() => {});
   await setSetting(env, 'last_maintain', now);
   const n = (i) => (res[i] && res[i].meta ? res[i].meta.changes : 0);
   return { at: now, messagesDeleted: n(0), messageCodesCleared: n(1), songCodesCleared: n(2), songsDeleted: n(3), visitCodesDeleted: n(4), linksDeleted: n(5), songNotesCleared: n(6) };

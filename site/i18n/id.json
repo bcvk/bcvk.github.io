@@ -302,12 +302,15 @@
     "app.platforms": "iPhone dan Apple Watch",
     "app.free": "Gratis, dengan Premium",
     "lang.suggested": "Disarankan untukmu",
-    "map.hint": "Ketuk sebuah negara untuk memperbesar dan melihat kunjungannya",
+    "map.hint": "Seret untuk memutar globe, ketuk negara untuk melihat kunjungannya",
     "map.rank": "No. {n} dari {t}",
     "map.share": "{p}% dari semua kunjungan",
     "map.reset": "Tampilkan seluruh dunia",
     "board.lanewait": "{n} menunggu",
-    "map.none": "Belum ada kunjungan dari sini. Kamu bisa jadi yang pertama."
+    "map.none": "Belum ada kunjungan dari sini. Kamu bisa jadi yang pertama.",
+    "map.zin": "Perbesar",
+    "map.zout": "Perkecil",
+    "map.globe": "Globe negara pengunjung. Putar dengan tombol panah, perbesar dengan plus dan minus."
   },
   "P": [
     {

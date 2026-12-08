@@ -302,12 +302,15 @@
     "app.platforms": "iPhone e Apple Watch",
     "app.free": "Grátis, com Premium",
     "lang.suggested": "Sugerido para você",
-    "map.hint": "Toque em um país para aproximar e ver as visitas",
+    "map.hint": "Arraste para girar o globo e toque em um país para ver as visitas",
     "map.rank": "Nº {n} de {t}",
     "map.share": "{p}% de todas as visitas",
     "map.reset": "Mostrar o mundo inteiro",
     "board.lanewait": "{n} aguardando",
-    "map.none": "Ainda não há visitas daqui. Você pode ser o primeiro."
+    "map.none": "Ainda não há visitas daqui. Você pode ser o primeiro.",
+    "map.zin": "Aproximar",
+    "map.zout": "Afastar",
+    "map.globe": "Globo dos países dos visitantes. Gire com as setas e use mais ou menos para o zoom."
   },
   "P": [
     {

@@ -302,12 +302,15 @@
     "app.platforms": "iPhone 和 Apple Watch",
     "app.free": "免费,提供 Premium",
     "lang.suggested": "为你推荐",
-    "map.hint": "点一个国家,放大查看它的访问",
+    "map.hint": "拖动旋转地球,点一个国家查看它的访问",
     "map.rank": "{t} 个中的第 {n} 名",
     "map.share": "占全部访问的 {p}%",
     "map.reset": "显示整个世界",
     "board.lanewait": "{n} 个等待中",
-    "map.none": "这里还没有人访问过。你可以成为第一个。"
+    "map.none": "这里还没有人访问过。你可以成为第一个。",
+    "map.zin": "放大",
+    "map.zout": "缩小",
+    "map.globe": "访客国家地球仪。用方向键旋转,用加号和减号缩放。"
   },
   "P": [
     {

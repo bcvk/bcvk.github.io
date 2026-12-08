@@ -319,7 +319,11 @@
       </div>
     </div>
     <div class="map">
-      <div class="map__svg" data-map aria-hidden="true"></div>
+      <div class="map__globe" data-map><canvas data-globe tabindex="0" role="img" aria-label="Globe of visitor countries. Use the arrow keys to turn it and plus or minus to zoom." data-i18n-aria="map.globe"></canvas></div>
+      <div class="map__zoom" role="group">
+        <button type="button" data-zoom="1" aria-label="Zoom in" data-i18n-aria="map.zin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" data-zoom="-1" aria-label="Zoom out" data-i18n-aria="map.zout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      </div>
       <div class="map__tip" data-map-tip hidden></div>
       <div class="map__card" data-map-card hidden aria-live="polite">
         <p class="map__card-name" data-map-name></p>

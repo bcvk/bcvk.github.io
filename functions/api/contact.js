@@ -8,6 +8,7 @@ import { visitorKey } from '../_lib/crypto.js';
 import { sendMail, card, istanbulTime } from '../_lib/mail.js';
 import { maintain } from '../_lib/store.js';
 import { siteLang } from '../_lib/langs.js';
+import { logSecurity, spamReason, tooFast } from '../_lib/guard.js';
 
 const REASONS = ['collab', 'automation', 'hello', 'call'];
 const REASON_LABEL = { collab: 'Birlikte çalışmak', automation: 'Otomasyon fikri', hello: 'Merhaba', call: 'Görüşme' };
@@ -43,11 +44,13 @@ async function notify(env, m) {
 
 export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.TURNSTILE_SECRET) return json({ ok: false, error: 'unavailable' }, 503);
-  if (badOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  if (badOrigin(request)) { waitUntil(logSecurity(env, request, 'origin', 'contact')); return json({ ok: false, error: 'origin' }, 403); }
 
   const d = await readJson(request);
   if (!d) return json({ ok: false, error: 'bad_request' }, 400);
-  if (d.website) return json({ ok: true }); // honeypot
+  // Bots get a quiet "ok" so they have nothing to tune against.
+  if (d.website) { waitUntil(logSecurity(env, request, 'honeypot', 'contact')); return json({ ok: true }); }
+  if (tooFast(d.ft)) { waitUntil(logSecurity(env, request, 'too_fast', 'contact', `${Math.round(d.ft)} ms`)); return json({ ok: true }); }
 
   const name = clean(d.name, 120);
   const email = clean(d.email, 254).replace(/\s/g, '');
@@ -56,7 +59,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const lang = siteLang(d.lang);
   if (!name || !body || !EMAIL_RE.test(email)) return json({ ok: false, error: 'invalid' }, 400);
 
-  if (!(await verifyTurnstile(env, String(d.token || ''), request, 'contact'))) return json({ ok: false, error: 'captcha' }, 400);
+  if (!(await verifyTurnstile(env, String(d.token || ''), request, 'contact'))) { waitUntil(logSecurity(env, request, 'captcha', 'contact')); return json({ ok: false, error: 'captcha' }, 400); }
+  // Likely spam is kept for review in the panel's spam folder and never mailed.
+  const spam = spamReason({ name, email, body });
 
   const now = Date.now();
   const country = request.cf && /^[A-Z]{2}$/.test(String(request.cf.country)) ? String(request.cf.country) : null;
@@ -68,17 +73,21 @@ export async function onRequestPost({ request, env, waitUntil }) {
     try {
       // One statement, so parallel posts cannot slip past the hourly limit.
       const r = await env.DB.prepare(
-        `INSERT INTO messages (created_at, reason, name, email, body, lang, country, ip_hash)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+        `INSERT INTO messages (created_at, reason, name, email, body, lang, country, ip_hash, spam)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?11
          WHERE ?8 IS NULL OR (SELECT COUNT(*) FROM messages WHERE ip_hash = ?8 AND created_at > ?9) < ?10`
-      ).bind(now, reason, name, email, body, lang, country, key, now - 3600_000, PER_HOUR).run();
-      if (!r.meta.changes) return json({ ok: false, error: 'rate' }, 429);
+      ).bind(now, reason, name, email, body, lang, country, key, now - 3600_000, PER_HOUR, spam).run();
+      if (!r.meta.changes) { waitUntil(logSecurity(env, request, 'rate', 'contact')); return json({ ok: false, error: 'rate' }, 429); }
       id = r.meta.last_row_id;
     } catch (e) {
       id = null; // database trouble: fall through and still mail it
     }
   }
 
+  if (spam) {
+    waitUntil(logSecurity(env, request, 'spam', 'contact', spam));
+    if (id !== null) return json({ ok: true });
+  }
   const sent = await notify(env, m);
   if (!sent && id === null) return json({ ok: false, error: 'send' }, 502);
   if (id !== null) {

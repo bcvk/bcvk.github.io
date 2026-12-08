@@ -302,12 +302,15 @@
     "app.platforms": "iPhone en Apple Watch",
     "app.free": "Gratis, met Premium",
     "lang.suggested": "Voorgesteld voor jou",
-    "map.hint": "Tik op een land om in te zoomen en de bezoeken te zien",
+    "map.hint": "Sleep om de wereldbol te draaien, tik op een land voor de bezoeken",
     "map.rank": "Nr. {n} van {t}",
     "map.share": "{p}% van alle bezoeken",
     "map.reset": "Hele wereld tonen",
     "board.lanewait": "{n} wachtend",
-    "map.none": "Nog geen bezoeken vanaf hier. Jij kunt de eerste zijn."
+    "map.none": "Nog geen bezoeken vanaf hier. Jij kunt de eerste zijn.",
+    "map.zin": "Inzoomen",
+    "map.zout": "Uitzoomen",
+    "map.globe": "Wereldbol met landen van bezoekers. Draai met de pijltjestoetsen, zoom met plus en min."
   },
   "P": [
     {

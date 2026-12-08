@@ -302,12 +302,15 @@
     "app.platforms": "iPhone 및 Apple Watch",
     "app.free": "무료, Premium 제공",
     "lang.suggested": "추천 언어",
-    "map.hint": "나라를 탭하면 확대해서 방문 수를 볼 수 있어요",
+    "map.hint": "드래그해서 지구본을 돌리고, 나라를 탭하면 방문 수를 볼 수 있어요",
     "map.rank": "{t}개국 중 {n}위",
     "map.share": "전체 방문의 {p}%",
     "map.reset": "전체 세계 보기",
     "board.lanewait": "{n}건 대기 중",
-    "map.none": "아직 이곳에서 방문한 사람이 없어요. 첫 방문자가 되어 보세요."
+    "map.none": "아직 이곳에서 방문한 사람이 없어요. 첫 방문자가 되어 보세요.",
+    "map.zin": "확대",
+    "map.zout": "축소",
+    "map.globe": "방문자 나라를 보여 주는 지구본. 화살표 키로 돌리고 플러스와 마이너스로 확대합니다."
   },
   "P": [
     {

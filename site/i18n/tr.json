@@ -302,12 +302,15 @@
     "app.platforms": "iPhone ve Apple Watch",
     "app.free": "Ücretsiz, Premium seçeneğiyle",
     "lang.suggested": "Sana önerilen",
-    "map.hint": "Bir ülkeye dokun, yakınlaş ve ziyaretlerini gör",
+    "map.hint": "Küreyi sürükleyip çevir, ziyaretlerini görmek için bir ülkeye dokun",
     "map.rank": "{t} ülke içinde {n}.",
     "map.share": "Tüm ziyaretlerin %{p} kadarı",
     "map.reset": "Tüm dünyayı göster",
     "board.lanewait": "{n} bekliyor",
-    "map.none": "Buradan henüz ziyaret yok. İlk sen olabilirsin."
+    "map.none": "Buradan henüz ziyaret yok. İlk sen olabilirsin.",
+    "map.zin": "Yakınlaştır",
+    "map.zout": "Uzaklaştır",
+    "map.globe": "Ziyaretçi ülkelerinin küresi. Çevirmek için ok tuşlarını, yakınlaşmak için artı ve eksiyi kullan."
   },
   "P": [
     {
