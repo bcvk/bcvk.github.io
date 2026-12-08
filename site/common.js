@@ -44,8 +44,25 @@
       ver.textContent = text; ver.hidden = false;
     }
   };
-  const load = () => fetch('/api/app-store?country=' + (card.dataset.country === 'tr' ? 'tr' : 'us'), { headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null)).then(show).catch(() => { /* the static card stays */ });
+  // Apple's lookup API refuses server to server calls from the edge, so the visitor's browser
+  // asks it directly (JSONP, the only cross origin form it offers). If that fails, the snapshot
+  // the build saved is used, and failing that the static card stays as it is.
+  const country = card.dataset.country === 'tr' ? 'tr' : 'us';
+  const shape = (a) => a && ({ ok: true, rating: typeof a.averageUserRating === 'number' ? Math.round(a.averageUserRating * 10) / 10 : null,
+    ratings: a.userRatingCount || 0, version: a.version || '', updated: a.currentVersionReleaseDate || '',
+    icon: /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(a.artworkUrl512 || a.artworkUrl100 || '') ? (a.artworkUrl512 || a.artworkUrl100) : '' });
+  const jsonp = () => new Promise((resolve, reject) => {
+    const cb = 'bpApp' + Date.now().toString(36);
+    const sc = document.createElement('script');
+    const done = (fn, v) => { delete window[cb]; sc.remove(); clearTimeout(timer); fn(v); };
+    const timer = setTimeout(() => done(reject), 8000);
+    window[cb] = (d) => done(resolve, d && d.results && d.results[0]);
+    sc.onerror = () => done(reject);
+    sc.src = 'https://itunes.apple.com/lookup?id=6822743838&entity=software&country=' + country + '&callback=' + cb;
+    document.head.appendChild(sc);
+  });
+  const snapshot = () => fetch('/app-store.json').then((r) => (r.ok ? r.json() : null)).then((d) => d && d[country]);
+  const load = () => jsonp().then((a) => a || snapshot()).catch(snapshot).then((a) => show(shape(a))).catch(() => { /* the static card stays */ });
   if ('IntersectionObserver' in window) {
     const o = new IntersectionObserver((en) => { if (en.some((x) => x.isIntersecting)) { o.disconnect(); load(); } }, { rootMargin: '400px' });
     o.observe(card);

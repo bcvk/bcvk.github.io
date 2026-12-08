@@ -529,6 +529,22 @@ ${llmsLinks}
 ${llmsFaq}
 `);
 
+/* --------------------------------------------------------- App Store snapshot */
+// A fallback for the App Store card, refreshed on every deploy. Visitors normally get live data.
+{
+  const snap = {};
+  for (const c of ['tr', 'us']) {
+    try {
+      const r = await fetch(`https://itunes.apple.com/lookup?id=${APP_ID}&entity=software&country=${c}`, { signal: AbortSignal.timeout(8000) });
+      const d = r.ok ? await r.json() : null;
+      const a = d && d.results && d.results[0];
+      if (a) snap[c] = { averageUserRating: a.averageUserRating, userRatingCount: a.userRatingCount, version: a.version, currentVersionReleaseDate: a.currentVersionReleaseDate, artworkUrl512: a.artworkUrl512 };
+    } catch (e) { /* offline build: no snapshot */ }
+  }
+  if (Object.keys(snap).length) write('app-store.json', JSON.stringify(snap));
+  console.log(`App Store snapshot: ${Object.keys(snap).join(', ') || 'none'}`);
+}
+
 /* --------------------------------------------------------- IndexNow */
 // On a production build at Cloudflare, tell Bing, Yandex and others which pages changed.
 const INDEXNOW_KEY = '0eb91cc63ddcccc7a89868656a58cafd';
