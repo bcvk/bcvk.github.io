@@ -214,9 +214,10 @@ function footer(lang) {
 `;
 }
 
-// Static App Store card for Minik Kalp. app.js and page.js fill in the live rating and version.
+// Static App Store card for Minik Kalp; common.js fills in the live rating and version.
+// Ratings come from the Turkish storefront, where the app has its reviews.
 function appCard(lang) {
-  return `<aside class="appcard" data-appcard data-country="${lang === 'tr' ? 'tr' : 'us'}" aria-labelledby="appcard-title-${lang}">
+  return `<aside class="appcard" data-appcard data-country="tr" aria-labelledby="appcard-title-${lang}">
       <span class="appcard__icon" aria-hidden="true"><img data-app-icon src="/assets/art/minik.webp" alt="" width="72" height="72" loading="lazy" decoding="async"></span>
       <div class="appcard__body">
         <p class="appcard__kicker">${esc(t(lang, 'app.kicker'))}</p>
