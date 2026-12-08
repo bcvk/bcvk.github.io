@@ -345,7 +345,9 @@ kbd {
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .chip:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
 
-.bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(190px, auto); gap: 14px; }
+.bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: auto; gap: 14px; }
+.bento > .card { min-height: 190px; }
+.bento > .card--xl, .bento > .card--md { min-height: 394px; }
 .card {
   position: relative; display: flex; flex-direction: column; gap: 10px; text-align: start;
   padding: 24px; border-radius: var(--r-card); border: 1px solid var(--line);
@@ -751,7 +753,7 @@ a.card { text-decoration: none; color: inherit; }
 .tune__lede { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .tune__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .tune__actions .link { font-size: 14.5px; }
-.tune__label { margin: 0 0 8px; font-size: 12.5px; font-weight: 650; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.tune__label { margin: 0 0 8px; font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
 .tune__recent .songs { gap: 4px; }
 .tune-sheet .sheet__inner { gap: 12px; }
 .tune__form { display: grid; gap: 14px; }
@@ -876,7 +878,7 @@ a.song, button.song { cursor: pointer; }
 .appcard__icon { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; background: var(--sky); box-shadow: 0 8px 18px -10px rgba(25, 28, 46, .45); }
 .appcard__icon img { width: 100%; height: 100%; object-fit: cover; }
 .appcard:not(.has-icon) .appcard__icon img { object-fit: contain; padding: 6px; }
-.appcard__kicker { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--blue); text-transform: uppercase; letter-spacing: .04em; }
+.appcard__kicker { margin: 0; font-size: 13.5px; font-weight: 650; color: var(--blue); }
 .appcard__title { margin: 2px 0 4px; font: 700 22px/1.15 var(--display); font-stretch: 88%; }
 .appcard__meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; color: var(--ink-2); }
 .appcard__meta--small { margin-top: 2px; font-size: 13px; }
@@ -933,3 +935,55 @@ a.song, button.song { cursor: pointer; }
 :root:lang(zh) .hero__title .w, :root:lang(ja) .hero__title .w { white-space: normal; display: inline; }
 :root:lang(zh) .hero__title, :root:lang(ja) .hero__title, :root:lang(ko) .hero__title { font-size: clamp(38px, 5.4vw, 80px); line-height: 1.1; }
 :root:lang(zh) .contact__title, :root:lang(ja) .contact__title, :root:lang(ko) .contact__title { font-size: clamp(44px, 6.4vw, 96px); line-height: 1.05; }
+
+/* ---------- second pass ---------- */
+
+/* the face next to the name: you know who wrote this before you read a word */
+.hero__who { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; }
+.hero__who .hero__hello { margin: 0; }
+.hero__face {
+  flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 22%;
+  background: #8D9097; box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--line);
+}
+
+/* the App Store card belongs to Minik Kalp, so it hangs off that card */
+.bento > .appcard { grid-column: 1 / -1; margin-top: -14px; border-top: 0; border-radius: 0 0 var(--r-card) var(--r-card); background: color-mix(in srgb, var(--sky) 22%, var(--paper-2)); }
+.bento > .card:has(+ .appcard:not([hidden])) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-style: dashed; }
+.js .bento > .appcard { opacity: 0; transform: translateY(16px); }
+.js .bento.in > .appcard { opacity: 1; transform: none; transition: opacity .6s var(--ease), transform .8s var(--ease); transition-delay: 180ms; }
+
+/* The one moving idea: the display face is variable in width, and section titles arrive wide
+   and settle into the narrow cut as they scroll in, the same move the headline makes on load. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .section__title, .contact__title {
+      animation: settle linear both; animation-timeline: view(); animation-range: entry 10% cover 32%;
+    }
+    @keyframes settle { from { font-stretch: 100%; letter-spacing: .005em; opacity: .25; } }
+  }
+}
+
+/* phones: the four numbers sit two by two instead of filling a whole screen */
+@media (max-width: 560px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+  .fact, .fact + .fact { padding: 18px 0; border-inline-start: 0; }
+  .fact b { font-size: 44px; }
+  .fact span { font-size: 14px; margin-top: 6px; }
+  .footer__keys { display: none; }
+  .hero__face { width: 44px; height: 44px; }
+  .bento > .appcard { margin-top: -14px; }
+}
+
+/* fingers need bigger targets than cursors */
+@media (pointer: coarse) {
+  .tool { height: 44px; min-width: 44px; }
+  .chip, .seg button, .board__pause { min-height: 44px; }
+  .seg button { padding-inline: 14px; }
+  .link { min-height: 44px; display: inline-flex; align-items: center; }
+  .langs__list a { padding-block: 12px; }
+}
+@media (max-width: 560px) {
+  .seg__label { display: none; }
+  .board__controls { flex-wrap: nowrap; width: 100%; }
+  .seg { flex: 1; } .seg button { flex: 1; padding-inline: 8px; }
+}

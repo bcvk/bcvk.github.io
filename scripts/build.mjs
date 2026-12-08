@@ -358,7 +358,7 @@ function cards(lang) {
         <span class="card__spot"></span>
         <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.id}.webp" alt="" loading="lazy" decoding="async"></span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
-        <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>`).join('\n      ');
+        <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>${p.id === 'minik' ? '\n      ' + appCard(lang) : ''}`).join('\n      ');
 }
 
 function sub(html, from, to) {
@@ -389,7 +389,7 @@ function homePage(lang) {
   html = html.replace(/(\saria-label=")[^"]*("[^>]*?\sdata-i18n-aria="([^"]+)")/g, (m, a, b, key) => `${a}${esc(t(lang, key))}${b}`);
   html = html.replace(/(\stitle=")[^"]*("[^>]*?\sdata-i18n-title="([^"]+)")/g, (m, a, b, key) => `${a}${esc(t(lang, key))}${b}`);
   html = sub(html, '<!--langs-->', langMenu(lang, homePath));
-  html = sub(html, '<!--appcard-->', appCard(lang));
+  html = sub(html, '\n    <!--appcard-->', ''); // the card sits right under Minik Kalp in the bento
   html = sub(html, '<!--data-->', pageData(lang));
   html = html.replace('<!--ld-->\n', '');
   html = html.replace(/href="\/privacy"/g, `href="${privacyPath(lang)}"`);

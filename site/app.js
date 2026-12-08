@@ -507,6 +507,7 @@
   let filter = 'all';
   function renderProjects() {
     const wrap = $('[data-projects]');
+    const appCard = wrap.querySelector('[data-appcard]'); // built in, kept under Minik Kalp
     wrap.innerHTML = '';
     P.forEach((_, i) => {
       const p = project(i);
@@ -528,6 +529,7 @@
       b.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !sheet.showModal) return; e.preventDefault(); openSheet(i); });
       b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', e.clientX - r.left + 'px'); b.style.setProperty('--my', e.clientY - r.top + 'px'); });
       wrap.appendChild(b);
+      if (p.id === 'minik' && appCard) wrap.appendChild(appCard);
     });
     applyFilter(filter, false);
     $$('.card__video', wrap).forEach((v) => {
@@ -539,7 +541,11 @@
   function applyFilter(f, animate = true) {
     filter = f;
     $$('[data-filter]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === f)));
-    const run = () => $$('[data-projects] .card').forEach((c) => { c.hidden = !(f === 'all' || c.dataset.cats.split(' ').includes(f)); });
+    const run = () => {
+      $$('[data-projects] .card').forEach((c) => { c.hidden = !(f === 'all' || c.dataset.cats.split(' ').includes(f)); });
+      const app = $('[data-projects] [data-appcard]'), minik = $('[data-projects] [data-ev="project-minik"]');
+      if (app && minik) app.hidden = minik.hidden;
+    };
     if (animate) transition(run); else run();
   }
   function animateSpark() {
