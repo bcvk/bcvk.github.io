@@ -518,8 +518,52 @@
     return {wing, wings, pivot, view, wingOutline, track};
   }
 
-  const beginNameImpacts = playName();
   const world = $('.little-world');
+  const rim = $('.little-world > circle'), pulse = $('.world-pulse');
+  let spin, ripple;
+  reduced.addEventListener('change', () => {
+    spin?.cancel();
+    ripple?.cancel();
+  });
+
+  function strikeWorld(x,y,dx,dy,dotRadius,speed) {
+    const length = Math.hypot(dx,dy);
+    if (speed < .15 || length < .01 || reduced.matches) return false;
+    // Project the whole step onto the disk, even when a fast flick skips a frame.
+    const matrix = rim.getScreenCTM();
+    if (!matrix) return false;
+    const center = new DOMPoint(rim.cx.baseVal.value,rim.cy.baseVal.value).matrixTransform(matrix);
+    const reach = dotRadius + rim.r.baseVal.value*Math.hypot(matrix.a,matrix.b);
+    const rx = x-center.x, ry = y-center.y;
+    const ux = dx/length, uy = dy/length;
+    const along = -(rx*ux + ry*uy);
+    if (along <= 0 || Math.hypot(rx,ry) < reach) return false;
+    const nearest = Math.min(length,along);
+    if (Math.hypot(rx+ux*nearest,ry+uy*nearest) > reach) return false;
+
+    // A glancing blow transfers more spin. Give a central hit a predictable direction.
+    const lever = (rx*uy-ry*ux)/reach;
+    const direction = Math.sign(Math.abs(lever) > .1 ? lever : Math.abs(ux) > .1 ? -ux : uy);
+    const strength = (1-Math.exp(-speed*.8))*(.82+.18*Math.abs(lever));
+    const turns = 1 + Math.round(2*strength);
+    // Keep the plane's independent CSS rotate. Start a second hit at the visible angle.
+    const transform = getComputedStyle(world).transform;
+    const pose = transform === 'none' ? null : new DOMMatrixReadOnly(transform);
+    const angle = pose ? Math.atan2(pose.b,pose.a)*180/Math.PI : 0;
+    spin?.cancel();
+    ripple?.cancel();
+    spin = world.animate([
+      {transform:`rotate(${angle}deg)`},
+      {transform:`rotate(${direction*turns*360}deg)`}
+    ],{duration:1250+turns*820-520*strength,easing:'cubic-bezier(.2,.55,.38,1)'});
+    ripple = pulse.animate([
+      {transform:'scale(1)',opacity:.9},
+      {transform:`scale(${1.25+strength*.35})`,opacity:0}
+    ],{duration:460,easing:'ease-out'});
+    return true;
+  }
+
+  const beginNameImpacts = playName();
   const airmail = paperFlight(plane,route,mask,(point,angle,lift,progress) => {
     // Pull the far leg behind the skyline. A hand-held plane always stays in front.
     const orbit = !plane.classList.contains('loose') && !reduced.matches;
@@ -645,11 +689,15 @@
       const originY = contact ? dotY() : baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
 
       // The plane can launch the dot, but that same impulse cannot launch the plane again.
-      let hitPlane = deflected, previous = deflected ? null : wing.getScreenCTM();
+      let hitWorld = contact, hitPlane = deflected, previous = deflected ? null : wing.getScreenCTM();
       return (x0,y0,x1,y1,speed) => {
         const dx = x1-x0, dy = y1-y0;
         const box = button.getBoundingClientRect();
         const x = box.left+originX+x0, y = box.top+originY+y0;
+        if (!hitWorld && strikeWorld(x,y,dx,dy,radius,speed)) {
+          hitWorld = true;
+          return true;
+        }
         if (!hitPlane && !reduced.matches) {
           const current = wing.getScreenCTM();
           if (previous && current && speed >= .15) {
@@ -663,7 +711,7 @@
       };
     }
 
-    // The plane takes the impulse. The dot recoils rather than racing it to the name.
+    // Recoil the dot after transferring momentum to the plane or the world.
     function reboundDot(bounds,x,y,dx,dy,speed) {
       const scale = Math.min(42,lineHeight()*.38)*clamp(speed/1.6) / (Math.hypot(dx,dy)||1);
       const rx = limit(x-dx*scale,bounds.left,bounds.right);
@@ -684,7 +732,7 @@
       const duration = animation.effect.getTiming().duration;
       const turn = duration * path.at(-1).offset;
       function advance(x,y,time) {
-        if (time <= prevTime) return;
+        if (time <= prevTime || motion.get(dot) !== animation) return;
         const dx=x-prevX, dy=y-prevY, speed=Math.hypot(dx,dy)/(time-prevTime);
         if (throwState.impact(prevX,prevY,x,y,speed)) reboundDot(throwState,x,y,dx,dy,speed);
         prevX = x; prevY = y; prevTime = time;
@@ -865,9 +913,12 @@
         reboundDot(d,d.x,d.y,d.vx,d.vy,Math.hypot(d.vx,d.vy));
         return;
       }
-      const range = contact && d.vy>0 ? Math.min(460,innerHeight*.6) : lineHeight()*3.2;
+      // On phones the globe sits below the buttons, further from the period.
+      const downToWorld = !contact && innerWidth <= 760 && d.vy > 0;
+      const range = downToWorld ? Math.min(innerWidth,innerHeight*.7)
+        : contact && d.vy>0 ? Math.min(460,innerHeight*.6) : lineHeight()*3.2;
       let glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
-        ? Math.min(146, range / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
+        ? Math.min(downToWorld ? 205 : 146, range / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
       // Shorten a throw at the edge without changing the direction of aim.
       if (d.vx) glide = Math.min(glide, ((d.vx>0 ? d.right : d.left)-d.x)/d.vx);
       if (d.vy) {
