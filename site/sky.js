@@ -770,6 +770,8 @@
     const lineHeight = () => contact ? letters[0].offsetHeight : button.offsetHeight;
     const center = el => (contact ? 0 : el.parentElement.offsetLeft) + el.offsetLeft + el.offsetWidth / 2;
     const dotCenter = () => dot.offsetLeft + dot.offsetWidth / 2;
+    // Collisions follow the painted period, independently of the larger touch target.
+    const contactRadius = () => parseFloat(getComputedStyle(dot, '::before').width) / 2;
     const dotY = () => contact ? dot.offsetTop + dot.offsetHeight/2 : button.offsetHeight*.73;
     const arena = () => contact
       ? {left:0,top:0,right:root.clientWidth,bottom:innerHeight}
@@ -777,7 +779,7 @@
     const {motion, move, kick, prepareInk} = letterPhysics(letters);
     let drag, lastLetter, suppressClick = false;
     function makeImpacts({hitLetters = new Set(), deflected = false} = {}) {
-      const ink = prepareInk(contact ? dot.offsetWidth/2 : 0,hitLetters,deflected);
+      const ink = prepareInk(contact ? contactRadius() : 0,hitLetters,deflected);
       const {sweep, period, baseline, radius} = ink;
       const originX = contact ? dotCenter() : dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
       const originY = contact ? dotY() : baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
@@ -1108,7 +1110,7 @@
           }
         }
         if (!hitDot) {
-          const point = dotPosition(), radius = contact ? dot.offsetWidth/2 : bounds.height*.08;
+          const point = dotPosition(), radius = contact ? contactRadius() : bounds.height*.08;
           if (!drag && touchesPlane(previous,current,lastDot,point,radius)) {
             hitDot = true;
             deflectDot(point,dx,dy,speed,radius,hitLetters);

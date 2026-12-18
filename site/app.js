@@ -766,8 +766,18 @@
     $('[data-sheet-result]').textContent = p.result;
     $('[data-sheet-points]').innerHTML = p.points.map((x) => `<li>${esc(x)}</li>`).join('');
     $('[data-sheet-tags]').innerHTML = p.tags.map((x) => `<li>${esc(x)}</li>`).join('');
-    const link = $('[data-sheet-link]');
-    if (p.link) { link.hidden = false; link.href = p.link; link.textContent = t('card.visit'); } else link.hidden = true;
+    // Only projects with an external destination get a visit link.
+    $('[data-sheet-link]', sheet)?.remove();
+    if (p.link) {
+      const link = document.createElement('a');
+      link.className = 'btn btn--ghost';
+      link.dataset.sheetLink = '';
+      link.href = p.link;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = t('card.visit');
+      $('[data-sheet-copy]', sheet).before(link);
+    }
     const full = $('[data-sheet-page]'); full.href = projectUrl(p); full.textContent = t('sheet.page');
     if (!fromHash) history.replaceState(null, '', location.pathname + location.search + '#' + p.id);
     if (!sheet.open) sheet.showModal();

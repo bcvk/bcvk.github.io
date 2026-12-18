@@ -21,23 +21,30 @@
 }
 .contact-letters:focus-visible { outline-offset:.08em; }
 .contact-dot {
-  display:inline-block; vertical-align:baseline; box-sizing:border-box; padding:0;
-  border:0; border-radius:50%; appearance:none; background:var(--accent);
-  width:.155em; height:.155em; margin-inline:.025em; user-select:none;
+  /* Size the button itself. Keep the punctuation baseline and let the extra
+     space extend away from the last draggable letter, including in RTL. */
+  --target:clamp(28px,.4em,38px);
+  display:inline-block; vertical-align:calc(.0775em - 22px); box-sizing:border-box; padding:0;
+  border:0; border-radius:12px; appearance:none; background:none;
+  width:var(--target); height:44px; margin-block:calc(.0775em - 22px);
+  margin-inline:1px calc(.2em - var(--target)); user-select:none;
   -webkit-tap-highlight-color:transparent;
 }
-.contact-dot:focus-visible { outline-offset:6px; }
+.contact-dot::before {
+  content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:.155em; height:.155em; border-radius:50%; background:var(--accent); pointer-events:none;
+}
+.contact-dot:focus-visible { outline-offset:2px; }
 .contact__intro:has(.contact__title .held) { position:relative; z-index:10; }
 .name-play .name-dot, .contact-dot {
   position:relative; z-index:1; cursor:grab; touch-action:none;
   transition:scale .18s var(--ease),text-shadow .18s;
 }
 .name-play .name-dot { transform-origin:58% 67%; }
-.name-dot::after, .contact-dot::after {
+.name-dot::after {
   content:""; position:absolute; top:73%; left:50%; width:max(44px,.4em); aspect-ratio:1;
   transform:translate(-50%,-50%); border-radius:50%; touch-action:none;
 }
-.contact-dot::after { top:50%; }
 @media (hover:hover) and (pointer:fine) {
   .name-play .name-dot:hover, .contact-dot:hover { scale:1.22; }
 }
