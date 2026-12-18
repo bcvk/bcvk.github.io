@@ -1,5 +1,32 @@
 /* The moving parts share the print's coordinates, even on narrow screens. */
 .hero { overflow:clip; }
+.name-play {
+  position:relative; padding:0; border:0; background:none; appearance:none; vertical-align:top;
+  letter-spacing:inherit; text-align:left; white-space:nowrap; direction:ltr;
+  touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.name-play span { position:relative; display:inline-block; }
+.name-play i { display:inline-block; }
+.name-play i { font-style:normal; transform-origin:50% 70%; pointer-events:none; }
+.name-play .name-dot {
+  position:relative; z-index:1; cursor:grab; touch-action:none;
+  transform-origin:50% 74%; transition:scale .18s var(--ease),text-shadow .18s;
+}
+.name-dot::after {
+  content:""; position:absolute; top:73%; left:50%; width:max(44px,.4em); aspect-ratio:1;
+  transform:translate(-50%,-50%); border-radius:50%; touch-action:none;
+}
+@media (hover:hover) and (pointer:fine) {
+  .name-play .name-dot:hover { scale:1.22; }
+}
+.name-play:focus-visible .name-dot { scale:1.22; }
+.name-play .name-dot.held { cursor:grabbing; scale:1.32; text-shadow:0 .05em .08em #9e350755; }
+.name-play:focus-visible { outline-offset:.08em; }
+@media(prefers-reduced-motion:reduce) {
+  .name-play .name-dot { transition:none; }
+  .name-play:active span { color:var(--accent); }
+}
 .atmosphere { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1; }
 .orb, .airmail { position:absolute; transform:translate(-50%,-50%); border-radius:50%; border:0; background:none; padding:0; display:grid; place-items:center; }
 .orb { width:var(--diameter); aspect-ratio:1; left:var(--sun-x); top:var(--sun-y); color:#fff6de; }

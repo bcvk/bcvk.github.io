@@ -282,6 +282,152 @@
 
 
 
+  // Typeset the two words once. Only the ink moves, never the surrounding text.
+  function playName() {
+    const button = $('.name-play'), dot = $('.name-dot');
+    if (!button || !dot || !button.animate) return;
+    const letters = [];
+    for (const word of button.querySelectorAll('span:not(.name-dot)')) {
+      const glyphs = Array.from(word.textContent, char => {
+        const el = document.createElement('i');
+        el.textContent = char;
+        return el;
+      });
+      word.replaceChildren(...glyphs);
+      letters.push(...glyphs);
+    }
+
+    const limit = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const center = el => el.parentElement.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
+    const dotCenter = () => dot.offsetLeft + dot.offsetWidth / 2;
+    const motion = new Map();
+    let drag, lastLetter, suppressClick = false;
+    function move(el, frames, duration, delay = 0) {
+      motion.get(el)?.cancel();
+      const animation = el.animate(frames, { duration, delay });
+      motion.set(el, animation);
+      animation.onfinish = () => { if (motion.get(el) === animation) motion.delete(el); };
+    }
+    function kick(el, x, y, angle, duration, delay = 0) {
+      const pose = k => `translate(${k*x}px,${k*y}px) rotate(${k*angle}deg)`;
+      move(el, [
+        { transform:getComputedStyle(el).transform, easing:'cubic-bezier(.16,.74,.34,1)' },
+        { transform:pose(1), offset:.32, easing:'cubic-bezier(.54,0,.28,1)' },
+        { transform:pose(-.095), offset:.77, easing:'ease-out' },
+        { transform:'none' }
+      ], duration, delay);
+    }
+    function scatter(x) {
+      const { height:h, width:w, left } = button.getBoundingClientRect();
+      const greeting = $('.greeting span').getBoundingClientRect();
+      letters.forEach((el, i) => {
+        const cx = left + center(el), dx = cx - left - x, side = Math.sign(dx) || 1;
+        const strength = 1 - .45 * Math.abs(dx) / w;
+        const belowGreeting = rtl ? cx > greeting.left - h*.4 : cx < greeting.right + h*.4;
+        const lift = i % 2 ? (belowGreeting ? -.29 : -.67) : .25;
+        const shift = side * h * strength * (.18 + Math.random() * .32);
+        const margin = h * .54;
+        kick(el, limit(shift,margin-cx,innerWidth-margin-cx), h * lift * (.8 + Math.random() * .37),
+          side * (14 + Math.random() * 23), 860 + Math.random() * 180, 125 * Math.abs(dx) / w);
+      });
+      move(dot, [
+        { translate:'0 0', easing:'ease-out' },
+        { translate:`${.28*h}px ${-h}px`, offset:.36, easing:'ease-in' },
+        { translate:'0 0', offset:.68, easing:'ease-out' },
+        { translate:`${.06*h}px ${-.23*h}px`, offset:.83, easing:'ease-in' },
+        { translate:'0 0' }
+      ], 920);
+    }
+    // Two hops to the B, then one long arc home. Each landing nudges nearby letters.
+    function skipDot() {
+      const h = button.offsetHeight, start = dotCenter(), end = center(letters[0]);
+      const mid = (start + end) / 2;
+      const hops = [[start, mid, 1.12, 0, .32], [mid, end, .96, .32, .6], [end, start, 1.38, .6, 1]];
+      const frames = [];
+      for (const [a,b,height,t0,t1] of hops) {
+        for (let j = frames.length ? 1 : 0; j <= 20; j++) {
+          const t = j / 20;
+          frames.push({ offset:t0 + (t1-t0)*t, translate:`${a-start+(b-a)*t}px ${-4*h*height*t*(1-t)}px` });
+        }
+      }
+      move(dot, frames, 1380);
+      letters.forEach((el, i) => {
+        const x = center(el), near = Math.abs(x-mid) < h;
+        const time = near ? .32 : x < mid ? .6 : 1;
+        const dx = x - (near ? mid : x < mid ? end : start);
+        kick(el, Math.sign(dx)*.065*h, -.24*h, i%2 ? 9 : -9, 480, time*1380 + Math.abs(dx)*.7);
+      });
+    }
+    button.addEventListener('pointermove', e => {
+      if (drag || e.pointerType !== 'mouse' || reduced.matches) return;
+      const x = e.clientX - button.getBoundingClientRect().left;
+      const el = letters.find(l => Math.abs(center(l)-x) <= l.offsetWidth/2);
+      if (el && el !== lastLetter && !motion.has(el)) {
+        kick(el, e.movementX > 0 ? 2 : -2, -button.offsetHeight*.13, e.movementX > 0 ? 6 : -6, 475);
+      }
+      lastLetter = el;
+    });
+    button.addEventListener('pointerleave', () => { lastLetter = null; });
+    button.addEventListener('click', e => {
+      if (reduced.matches || drag || (suppressClick && e.detail)) return;
+      if (e.target === dot) skipDot();
+      else scatter(e.detail ? e.clientX - button.getBoundingClientRect().left : button.offsetWidth / 2);
+    });
+    button.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || drag) return;
+      suppressClick = false;
+      if (e.target !== dot) return;
+      const box = button.getBoundingClientRect(), bounds = hero.getBoundingClientRect();
+      const x = box.left + dotCenter(), y = box.top + box.height*.73;
+      const r = Math.max(10, box.height*.11);
+      const [ox,oy] = getComputedStyle(dot).translate.split(' ').map(parseFloat);
+      motion.get(dot)?.cancel();
+      motion.delete(dot);
+      drag = { id:e.pointerId, sx:e.clientX, sy:e.clientY, ox:ox||0, oy:oy||0,
+        left:bounds.left+r-x, right:bounds.right-r-x, top:bounds.top+r-y, bottom:bounds.bottom-r-y,
+        x:ox||0, y:oy||0, vx:0, vy:0, time:e.timeStamp };
+      dot.setPointerCapture(e.pointerId);
+      dot.classList.add('held');
+      dot.style.translate = `${drag.x}px ${drag.y}px`;
+    });
+    dot.addEventListener('pointermove', e => {
+      if (drag?.id !== e.pointerId) return;
+      const d = drag, dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!suppressClick && Math.hypot(dx,dy) < 4) return;
+      suppressClick = true;
+      const x = limit(d.ox + dx,d.left,d.right), y = limit(d.oy + dy,d.top,d.bottom);
+      const dt = Math.max(5, e.timeStamp - d.time);
+      d.vx = .35*d.vx + .65*(x-d.x)/dt;
+      d.vy = .35*d.vy + .65*(y-d.y)/dt;
+      d.x = x; d.y = y; d.time = e.timeStamp;
+      dot.style.translate = `${x}px ${y}px`;
+    });
+    function release(e) {
+      if (drag?.id !== e.pointerId) return;
+      const d = drag;
+      drag = null;
+      dot.classList.remove('held');
+      dot.style.translate = '';
+      if (reduced.matches || !suppressClick) return;
+      const glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
+        ? Math.min(118, 165 / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
+      const x = limit(d.x+d.vx*glide,d.left,d.right), y = limit(d.y+d.vy*glide,d.top,d.bottom);
+      const flight = Math.hypot(x-d.x,y-d.y);
+      const frames = [{ translate:`${d.x}px ${d.y}px`, easing:'ease-out' }];
+      if (flight > 3) frames.push({ translate:`${x}px ${y}px`, offset:.26 });
+      frames.at(-1).easing = 'cubic-bezier(.48,0,.17,1)';
+      frames.push({ translate:`${limit(-x*.07,-22,22)}px ${limit(-y*.07,-20,20)}px`, offset:.8, easing:'ease-out' }, { translate:'0 0' });
+      move(dot, frames, 640 + Math.min(320, Math.hypot(x,y)*.38) + flight);
+      if (flight > 40) letters.forEach((el,i) => kick(el,0,-button.offsetHeight*.16,5,425,(9-i)*30));
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) dot.addEventListener(type,release);
+    reduced.addEventListener('change', () => {
+      for (const animation of motion.values()) animation.cancel();
+      motion.clear();
+    });
+  }
+  playName();
+
   // A seeded sky stays in place through a theme change.
   let seed = 1937;
   const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
