@@ -583,12 +583,11 @@
         return Array.from({length:count},(_,i) => path.getPointAtLength(length*i/count));
       });
     }
-    // Sweep the dot in the plane's own coordinates, even when it is moving.
-    function strikePlane(previous,current,x,y,dx,dy,radius,speed) {
-      const distance = Math.hypot(dx,dy);
-      if (distance < .25) return false;
-      const a = new DOMPoint(x,y).matrixTransform(previous.inverse());
-      const b = new DOMPoint(x+dx,y+dy).matrixTransform(current.inverse());
+    // Use the same contact surface whichever object was thrown. Express both
+    // ends of the sweep in the plane's local coordinates as it moves and banks.
+    function touchesPlane(previous,current,start,end,radius) {
+      const a = start.matrixTransform(previous.inverse());
+      const b = end.matrixTransform(current.inverse());
       const r = radius/Math.hypot(current.a,current.b) + 1;
       if (Math.min(a.x,b.x)>view.width+r || Math.max(a.x,b.x)<-r ||
           Math.min(a.y,b.y)>view.height+r || Math.max(a.y,b.y)<-r) return false;
@@ -597,21 +596,65 @@
         const t = clamp(((point.x-a.x)*ux+(point.y-a.y)*uy)/(length2 || 1));
         return Math.hypot(a.x+t*ux-point.x,a.y+t*uy-point.y) <= r;
       };
-      if (!wingOutline().some(touches) && !wings.some(path=>path.isPointInFill(b))) return false;
+      return wingOutline().some(touches) || wings.some(path=>path.isPointInFill(b));
+    }
+    function strikePlane(previous,current,x,y,dx,dy,radius,speed) {
+      const distance = Math.hypot(dx,dy);
+      if (distance < .25 || !touchesPlane(previous,current,new DOMPoint(x,y),new DOMPoint(x+dx,y+dy),radius)) return false;
       const center = pivot.matrixTransform(current);
       const vx = dx/distance, vy = dy/distance;
       const offset = ((x-center.x)*vy - (y-center.y)*vx) / (plane.offsetWidth*.5);
       return airmail.deflect(vx,vy,speed,limit(offset,-1,1));
     }
+    function dotPosition() {
+      // The period sits near the baseline, well below the centre of its line box.
+      const box = dot.getBoundingClientRect();
+      return new DOMPoint(box.left + .58*box.width, box.top + .67*box.height);
+    }
+    function deflectDot(point,dx,dy,speed,radius) {
+      const [startX,startY=0] = getComputedStyle(dot).translate.split(' ').map(n=>parseFloat(n) || 0);
+      const bounds = hero.getBoundingClientRect();
+      const top = Math.max(bounds.top,$('.topbar').getBoundingClientRect().bottom);
+      const strength = 1-Math.exp(-1.35*speed);
+      const range = Math.min(206,button.offsetHeight*1.95)*(.28+.72*strength);
+      const length = Math.hypot(dx,dy);
+      const frames = [];
+      // Keep the first impulse aligned with the flight. Let the dot bounce
+      // off a nearby edge instead of disappearing on narrow screens.
+      const bounce = (n,lo,hi) => {
+        const edge = limit(n,lo,hi);
+        return edge + (edge-n)*.52;
+      };
+      for (let i=0; i<=16; i++) {
+        const t=i/16, travel=range*(1-(1-t)**3);
+        const x=bounce(point.x+travel*dx/length,bounds.left+radius,bounds.right-radius);
+        const y=bounce(point.y+travel*dy/length-.6*range*t*(1-t),top+radius,bounds.bottom-radius);
+        frames.push({translate:`${startX+x-point.x}px ${startY+y-point.y}px`,offset:.34*t});
+      }
+      const back = .09*range/length;
+      frames.at(-1).easing='cubic-bezier(.46,0,.2,1)';
+      frames.push({translate:`${-dx*back}px ${-dy*back}px`,offset:.78,easing:'ease-out'}, {translate:'0 0'});
+      // This is a reaction, not a fresh throw back at the plane.
+      move(dot,frames,730+350*strength);
+    }
     return function beginPlaneThrow(time) {
       let previous = wing.getScreenCTM(), sweep;
+      let lastDot = dotPosition(), hitDot = false;
       return now => {
         const current = wing.getScreenCTM();
         if (!current || !previous || reduced.matches) return;
         const from = pivot.matrixTransform(previous), to = pivot.matrixTransform(current);
         const dx = to.x-from.x, dy = to.y-from.y;
-        const speed = Math.hypot(dx,dy) / Math.max(5,now-time);
+        const distance = Math.hypot(dx,dy), speed = distance / Math.max(5,now-time);
         const bounds = button.getBoundingClientRect();
+        if (!hitDot) {
+          const point = dotPosition(), radius = bounds.height*.08;
+          if (!drag && distance >= .25 && speed >= .15 && touchesPlane(previous,current,lastDot,point,radius)) {
+            hitDot = true;
+            deflectDot(point,dx,dy,speed,radius);
+          }
+          lastDot = point;
+        }
         const pad = Math.max(view.width,view.height)*Math.hypot(current.a,current.b) + bounds.height;
         if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
             Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {

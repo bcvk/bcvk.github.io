@@ -11,7 +11,7 @@
 .name-play i { font-style:normal; transform-origin:50% 70%; pointer-events:none; }
 .name-play .name-dot {
   position:relative; z-index:1; cursor:grab; touch-action:none;
-  transform-origin:50% 74%; transition:scale .18s var(--ease),text-shadow .18s;
+  transform-origin:58% 67%; transition:scale .18s var(--ease),text-shadow .18s;
 }
 .name-dot::after {
   content:""; position:absolute; top:73%; left:50%; width:max(44px,.4em); aspect-ratio:1;
