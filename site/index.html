@@ -89,16 +89,75 @@
     <div class="flight" hidden>
       <svg class="route" viewBox="0 0 360 110" fill="none" aria-hidden="true">
         <defs>
-          <path id="airpath" d="M5 78 C39 37 85 119 97 66 L107 21 Q109 11 121 11
-            C174 8 163 52 115 50 C101 50 105 40 121 42 C180 48 166 82 110 82
-            C80 82 85 69 100 79 C131 101 156 90 172 51
-            C194 -2 251 -4 244 23 C241 34 236 18 225 18
-            C191 17 164 81 207 81
-            L201 90 C221 92 208 105 193 104 C183 103 191 84 207 81
-            C230 77 231 64 247 63 C272 61 286 80 330 28"/>
+          <path id="airpath" d="M3 61 C46 21 75 99 137 87 C207 74 274 33 238 25
+            C201 17 71 61 87 92 C100 116 183 104 220 86 C263 65 289 77 330 28"/>
           <mask id="wake"><use href="#airpath" stroke="white" stroke-width="6"/></mask>
+          <clipPath id="little-earth"><circle cx="165" cy="63" r="34"/></clipPath>
+          <clipPath id="near-orbit"><path d="M119 77 210 53V86L119 98Z"/></clipPath>
+          <radialGradient id="sea-ink" cx=".27" cy=".22" r=".82">
+            <stop stop-color="var(--sea-light)"/><stop offset=".68" stop-color="var(--sea)"/><stop offset="1" stop-color="var(--depth)"/>
+          </radialGradient>
+          <radialGradient id="globe-shadow" cx=".32" cy=".27" r=".76">
+            <stop offset=".56" stop-color="#102e4a" stop-opacity="0"/><stop offset="1" stop-color="#102e4a" stop-opacity=".46"/>
+          </radialGradient>
+          <path id="sky-flare" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"/>
+          <g id="hill-house" stroke-linejoin="round">
+            <path fill="var(--plaster)" d="M-6 0V-9L0-14 6-9V0Z"/>
+            <path fill="var(--wall)" d="M6 0V-9L0-14H8L14-9V0Z"/>
+            <path fill="var(--tile)" d="M-8-8 0-16H9L16-8H6L0-13-6-8Z"/>
+            <path stroke="var(--window)" stroke-width="2.3" d="M-3-7v3m5-3v3m7-3v3"/>
+          </g>
+          <g id="hill-tree"><path fill="var(--pine)" d="M0 0Q-7-8 0-24Q7-8 0 0Z"/><path stroke="var(--depth)" d="M0 2v-15"/></g>
         </defs>
-        <use href="#airpath" mask="url(#wake)" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round"/>
+        <g class="sky-dust" fill="var(--glint)">
+          <use href="#sky-flare" x="78" y="26"/><use href="#sky-flare" transform="translate(255 74) scale(.74)"/>
+          <use href="#sky-flare" transform="translate(211 9) scale(.53)"/>
+          <circle cx="63" cy="34" r="1.6"/><circle cx="227" cy="62" r="2"/><circle cx="109" cy="9" r="1.7"/>
+          <circle cx="275" cy="49" r="1.5"/><circle cx="72" cy="93" r="1.8"/>
+        </g>
+        <g class="sky-clouds" fill="#fff7df">
+          <path d="M85 38Q92 31 101 32C105 18 123 20 125 33Q134 32 139 38Z"/>
+          <path d="M191 58Q197 52 205 53C210 41 224 42 228 53L239 58Z"/>
+        </g>
+        <use class="orbit" href="#airpath" mask="url(#wake)"/>
+        <use class="orbit-light" href="#airpath"/>
+        <g class="little-world">
+          <g class="hilltop">
+            <use href="#hill-tree" transform="translate(138 47) rotate(-38) scale(.9)"/>
+            <use href="#hill-house" transform="translate(145 38) rotate(-27)"/>
+            <use href="#hill-tree" transform="translate(153 34) rotate(-19)"/>
+            <use href="#hill-house" transform="translate(177 33) rotate(20)"/>
+            <use href="#hill-tree" transform="translate(189 43) rotate(36) scale(1.12)"/>
+            <use href="#hill-house" transform="translate(194 47) rotate(54) scale(.86)"/>
+            <path d="M163 36 164 17H167L169 36Z" fill="var(--plaster)" stroke="var(--depth)" stroke-width="1.4"/>
+            <path d="M165.5 2V12" stroke="var(--depth)" stroke-width="1.6"/>
+            <path d="M157 15Q165 1 174 15L171 21H160Z" fill="var(--tile)" stroke="var(--depth)" stroke-width="1.4"/>
+            <path d="M156 14H175L172 19H159Z" fill="var(--depth)"/>
+            <path d="M159 16H173" stroke="#ffc97e" stroke-dasharray="2 1"/>
+            <circle class="hill-beacon" fill="#ff672c" cx="165.5" cy="2" r="2"/>
+          </g>
+          <g clip-path="url(#little-earth)">
+            <circle cx="165" cy="63" r="34" fill="url(#sea-ink)"/>
+            <g class="world-map">
+              <path fill="var(--land)" d="M121 37 144 27 153 34 146 38 151 42 145 44 138 42 136 48 128 50ZM160 32 163 37 157 42 157 47 162 44 165 39 168 43 162 47 158 51 153 51 151 56 156 56 159 53 163 56 165 54 170 57 177 54 180 60 173 61 178 68 184 63 188 64 191 71 195 64 209 61 210 29 181 23ZM151 59 144 64 145 71 150 74 156 73 159 78 158 82 162 92 167 90 171 83 171 78 178 71 173 71 168 61 161 61 157 58ZM174 81 177 78 176 84 174 86ZM148 50 145 47 147 44 150 48Z"/>
+              <g fill="none" stroke="#fffbda" stroke-width=".72" opacity=".48" transform="rotate(-14 165 63)">
+                <ellipse cx="165" cy="63" rx="18" ry="34"/>
+                <path d="M165 29V97M131 63H199M133 48Q165 55 197 48M133 78Q165 71 197 78"/>
+              </g>
+              <path class="city-lights" stroke="#ffd380" stroke-width="2.3" stroke-linecap="round" d="M154 54h.1m4-3h.1m5 1h.1m6 1h.1m4 3h.1m-16 6h.1m-10 6h.1m21-2h.1m14-7h.1m7 6h.1m-16-25h.1m-13 2h.1m3 43h.1"/>
+            </g>
+            <circle cx="165" cy="63" r="34" fill="url(#globe-shadow)"/>
+          </g>
+          <circle cx="165" cy="63" r="34" stroke="var(--rim)" stroke-width="1.3"/>
+          <path class="sky-wisp" fill="#fff7df" d="M101 66Q109 60 116 61C119 51 133 48 139 60Q148 60 152 66Z"/>
+        </g>
+        <g clip-path="url(#little-earth)">
+          <g clip-path="url(#near-orbit)">
+            <use class="orbit orbit-front" href="#airpath" mask="url(#wake)"/>
+            <use class="orbit-light" href="#airpath"/>
+          </g>
+        </g>
+        <g class="globe-hit"><circle cx="165" cy="62" r="38" fill="transparent"/></g>
         <use href="#airpath" class="route-hit" stroke="transparent" stroke-width="20"/>
       </svg>
       <button class="airmail" type="button" aria-label="Fly the paper plane" data-i18n-aria="post.fly">

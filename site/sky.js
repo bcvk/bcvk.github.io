@@ -10,6 +10,8 @@
   const {T} = JSON.parse($('#bp-data').textContent);
   const dark = () => root.dataset.theme === 'dark';
   const plane = $('.airmail'), route = $('#airpath'), mask = $('#wake use');
+  const flight = $('.flight'), mailFlight = $('.post-flight');
+  const nameTitle = $('.intro h1');
   const dialog = $('.stationery');
   const TAU = 2 * Math.PI;
   const clamp = n => Math.min(1, Math.max(0,n));
@@ -19,6 +21,7 @@
   function fit() {
     const base = hero.getBoundingClientRect(), art = sky.getBoundingClientRect();
     width = base.width; height = base.height;
+    flight.style.setProperty('--title-top',nameTitle.getBoundingClientRect().top-base.top+'px');
     const hello=$('.greeting').getBoundingClientRect(), buttons=$('.hero__actions').getBoundingClientRect();
     copyBox = {left:hello.left-15,right:hello.right+15,top:hello.top-base.top-10,bottom:buttons.bottom-base.top+12};
     const ratio = Math.min(devicePixelRatio || 1, 1.75);
@@ -37,10 +40,10 @@
   fit();
   const resizer = new ResizeObserver(fit);
   resizer.observe(hero); resizer.observe(sky);
-  const flight = $('.flight'), mailFlight = $('.post-flight');
+  resizer.observe(nameTitle);
   flight.hidden = mailFlight.hidden = false;
 
-  // The header signs the initials. The contact plane follows the selected stamp.
+  // The header orbits a miniature Ankara. The contact plane follows the selected stamp.
   function paperFlight(button, path, trail, place, heroFlight = false, beginImpacts) {
     let total, samples, pendingScene;
     let position = 1, target = 1, frame = 0, arrival;
@@ -195,7 +198,7 @@
         maxRange = Math.max(maxRange, Math.min(560, (gap+55)*length/-dy));
       }
       const plan=flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
-      // Even a throw against the viewport edge should retrace both initials.
+      // A throw against the viewport edge should still replay the route.
       return plan || {tip:lastPoint,duration:0};
     }
     function flightPlan(vx,vy,rangeLimit) {
@@ -516,13 +519,30 @@
   }
 
   const beginNameImpacts = playName();
-  const airmail = paperFlight(plane,route,mask,(point,angle,lift) => {
+  const world = $('.little-world');
+  const airmail = paperFlight(plane,route,mask,(point,angle,lift,progress) => {
+    // Pull the far leg behind the skyline. A hand-held plane always stays in front.
+    const orbit = !plane.classList.contains('loose') && !reduced.matches;
+    const far = orbit && progress > .38 && progress < .63;
+    const depth = orbit ? Math.sin(Math.PI*progress)**2 : 0;
+    const bank = clamp(Math.min((progress-.3)/.11,(.7-progress)/.11));
+    flight.classList.toggle('behind',far);
+    world.style.rotate = (orbit ? -9*depth*Math.sin(TAU*progress) : 0)+'deg';
     plane.style.left=point.x/3.6+'%';
     plane.style.top=point.y/1.1+'%';
     plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
-    plane.style.setProperty('--fold',1+lift*.12);
+    plane.style.setProperty('--fold',1-depth*(.3+.25*bank)+lift*.1);
   },true,beginNameImpacts);
   $('.route-hit').addEventListener('click',airmail.replay);
+  $('.globe-hit').addEventListener('click',airmail.replay);
+  flight.addEventListener('pointermove',e=>{
+    if (e.pointerType !== 'mouse' || reduced.matches || e.buttons) return;
+    const box = flight.getBoundingClientRect();
+    const x = (e.clientX-box.left)/box.width - 165/360;
+    const y = (e.clientY-box.top)/box.height - 63/110;
+    world.style.setProperty('--map-x',limit(x*50,-9,9)+'px');
+    world.style.setProperty('--map-y',limit(y*12,-4,4)+'px');
+  });
 
   const glider = $('.post-plane');
   const contactTitle = $('#contact-title');
