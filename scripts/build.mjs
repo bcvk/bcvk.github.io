@@ -101,18 +101,22 @@ function minifyJs(js) {
 }
 // The hero canvas and flight path depend on motion.css for their layout.
 // Ship home styles together so they arrive in order, without a partially styled hero.
-const homeStyles = ['styles.css', 'ankara.css', 'motion.css', 'studio.css'];
-const homeFonts = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/home-fonts.json'), 'utf8'));
-const homeCss = homeStyles.map(file => fs.readFileSync(path.join(OUT, file), 'utf8')).join('\n');
+const projectStyles = ['styles.css', 'ankara.css'];
+const homeStyles = [...projectStyles, 'motion.css', 'studio.css'];
+const fontManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/home-fonts.json'), 'utf8'));
 // Keep the original face descriptors, including stretch and variable weights.
 // Disjoint ranges avoid downloading the full face for the same characters.
-fs.writeFileSync(path.join(OUT, 'home.css'), homeCss.replace(/@font-face\s*\{[^}]*\}/g, face => {
+function splitFont(face) {
   const name = face.match(/\/fonts\/([\w-]+\.woff2)/)?.[1];
-  const split = homeFonts[name];
+  const split = fontManifest[name];
   if (!split) return face;
   const withRange = range => face.replace(/unicode-range:[^;]+;/, `unicode-range: ${range};`);
   return withRange(split.primary).replace(name, split.file) + '\n' + withRange(split.fallback);
-}));
+}
+for (const [bundle, files] of [['home.css', homeStyles], ['projects.css', projectStyles]]) {
+  const css = files.map(file => fs.readFileSync(path.join(OUT, file), 'utf8')).join('\n');
+  write(bundle, css.replace(/@font-face\s*\{[^}]*\}/g, splitFont));
+}
 const hashes = {};
 for (const f of fs.readdirSync(OUT)) {
   if (!/\.(js|css)$/.test(f)) continue;
@@ -129,13 +133,13 @@ const stamp = (html) => html.replace(/(["'])\/([a-z0-9]+\.(?:js|css))\?v=[^"']*\
 const preload = files => files.map(file =>
   `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
 ).join(', ');
-const sharedHints = preload(['boot.js', 'styles.css', 'ankara.css']);
+const sharedHints = preload(['projects.css']);
 const homeHints = preload(['home.css']);
 // Discover the correct theme image during HTML parsing, without waiting on
 // a synchronous request. Only this exact build of boot.js can run inline.
-const homeBoot = fs.readFileSync(path.join(OUT, 'boot.js'), 'utf8').replace(/\r\n?/g, '\n');
-if (/<\/script/i.test(homeBoot)) throw new Error('Unsafe closing tag in boot.js');
-const bootHash = crypto.createHash('sha256').update(homeBoot).digest('base64');
+const boot = fs.readFileSync(path.join(OUT, 'boot.js'), 'utf8').replace(/\r\n?/g, '\n');
+if (/<\/script/i.test(boot)) throw new Error('Unsafe closing tag in boot.js');
+const bootHash = crypto.createHash('sha256').update(boot).digest('base64');
 const headersFile = path.join(OUT, '_headers');
 const policy = fs.readFileSync(headersFile, 'utf8');
 if (!policy.includes("script-src 'self'")) throw new Error('Missing script policy');
@@ -179,7 +183,7 @@ function alternatesFor(pathOf) {
     `\n<link rel="alternate" hreflang="x-default" href="${SITE}${pathOf('en')}">`;
 }
 
-function headTags({ lang, title, description, canonical, pathOf, image, type = 'website', ld, extra = '' }) {
+function headTags({ lang, title, description, canonical, pathOf, image, type = 'website', ld, extra = '', leadImage }) {
   const L = LANG[lang];
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -189,7 +193,8 @@ function headTags({ lang, title, description, canonical, pathOf, image, type = '
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${SITE}${canonical}">
 ${alternatesFor(pathOf)}
-${type === 'profile' ? `<script data-home>${homeBoot}</script>` : '<script src="/boot.js?v=1"></script>'}
+${leadImage ? `<link rel="preload" as="image" href="${leadImage}" fetchpriority="high">` : ''}
+<script${type === 'profile' ? ' data-home' : ''}>${boot}</script>
 <meta name="theme-color" content="#ffebcc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101f34" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="${type}">
@@ -206,10 +211,7 @@ ${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alt
 <link rel="icon" href="/assets/horizon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-${type === 'profile' ? '' : `<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`}
-${type === 'profile' ? '<link rel="stylesheet" href="/home.css?v=1">' :
-  '<link rel="stylesheet" href="/styles.css?v=1"><link rel="stylesheet" href="/ankara.css?v=1">'}
+<link rel="stylesheet" href="/${type === 'profile' ? 'home' : 'projects'}.css?v=1">
 <script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
 const htmlOpen = (lang) => `<!doctype html>
@@ -286,13 +288,27 @@ function pageData(lang) {
   })}</script>`;
 }
 
-const media = (p, cls = '') => p.video
-  ? `<video class="${cls}" muted loop playsinline preload="metadata" poster="/assets/art/${p.id}-poster.jpg" aria-label="${esc(p.title)}"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
-  : `<img class="${cls}" src="/assets/art/${p.art || p.id}.webp" alt="${esc(p.title)}: ${esc(p.blurb)}" width="1053" height="540" decoding="async">`;
+// Project pages only need the live App Store labels, not the home simulator and project data.
+function appLabels(lang) {
+  const keys = ['app.rating', 'app.ratings', 'app.version', 'app.updated'];
+  return `<script type="application/json" id="bp-data">${safeJson({ T: Object.fromEntries(keys.map(k => [k, t(lang, k)])) })}</script>`;
+}
 
-function grid(list, lang) {
-  return `<ul class="pgrid">${list.map((p) => `
-  <li><a href="${projectPath(p, lang)}"><img src="/assets/art/${p.art || p.id}.webp" alt="${esc(p.title)}" loading="lazy" decoding="async"><span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
+const artSize = { dash: [1053, 540], chip: [623, 540], 'minik-screens': [769, 532], tamga: [1200, 437] };
+const imageFor = p => `/assets/art/${p.art || p.id}.webp`;
+const coverFor = p => p.video ? `/assets/art/${p.id}-poster.jpg` : imageFor(p);
+function projectImage(p, alt, lead) {
+  const [w, h] = artSize[p.art || p.id];
+  const priority = lead ? 'loading="eager" fetchpriority="high"' : 'loading="lazy" fetchpriority="low"';
+  return `<img src="${imageFor(p)}" alt="${esc(alt)}" width="${w}" height="${h}" ${priority} decoding="async">`;
+}
+const media = p => p.video
+  ? `<video width="1200" height="514" muted loop playsinline preload="none" poster="${coverFor(p)}" aria-label="${esc(p.title)}"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
+  : projectImage(p, `${p.title}: ${p.blurb}`, true);
+
+function grid(list, lang, isIndex = false) {
+  return `<ul class="pgrid">${list.map((p, i) => `
+  <li><a href="${projectPath(p, lang)}">${projectImage(p, p.title, isIndex && i === 0)}<span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
 </ul>`;
 }
 
@@ -322,7 +338,7 @@ function projectPage(i, lang) {
   const others = projects(lang).filter((x) => x.id !== p.id);
   return `${htmlOpen(lang)}
 <head>
-${headTags({ lang, title, description: p.blurb, canonical: url, pathOf, image: ogImage(p, lang), type: 'article', ld })}
+${headTags({ lang, title, description: p.blurb, canonical: url, pathOf, image: ogImage(p, lang), type: 'article', ld, leadImage: coverFor(p) })}
 </head>
 <body class="pp-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
@@ -347,7 +363,7 @@ ${topbar(lang, pathOf)}
         <p>${esc(p.result)}</p>
       </div>
       <ul class="tags pp__tags">${p.tags.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      ${p.id === 'minik' ? appCard(lang) + pageData(lang) : ''}
+      ${p.id === 'minik' ? appCard(lang) + appLabels(lang) : ''}
       <div class="pp__foot">
         ${p.id === 'dash' ? `<a class="btn btn--ghost" href="${homePath(lang)}#demo">${esc(t(lang, 'board.title'))}</a>` : ''}
         ${p.link ? `<a class="btn btn--solid" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t(lang, 'card.visit'))}</a>` : ''}
@@ -381,7 +397,7 @@ function listPage(lang) {
   ];
   return `${htmlOpen(lang)}
 <head>
-${headTags({ lang, title, description, canonical: url, pathOf: listPath, image: homeOg(lang), ld })}
+${headTags({ lang, title, description, canonical: url, pathOf: listPath, image: homeOg(lang), ld, leadImage: imageFor(list[0]) })}
 </head>
 <body class="pi-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
@@ -393,9 +409,9 @@ ${topbar(lang, listPath)}
 <main id="main" class="pi">
   <h1>${esc(t(lang, 'projects.title'))}</h1>
   <p>${esc(t(lang, 'projects.lede'))}</p>
-  ${grid(list, lang)}
+  ${grid(list, lang, true)}
   ${appCard(lang, 'h2')}
-  ${pageData(lang)}
+  ${appLabels(lang)}
 </main>
 ${footer(lang)}`;
 }
@@ -404,7 +420,7 @@ ${footer(lang)}`;
 function cardArt(p) {
   if (p.video) return `<img src="/assets/art/${p.id}-poster-card.webp" width="640" height="274" alt="" loading="lazy" decoding="async">`;
   const name = p.art || p.id;
-  const dims = { dash: [1053, 540], chip: [623, 540], 'minik-screens': [769, 532] }[name];
+  const dims = artSize[name];
   const base = '/assets/art/' + name;
   if (!dims) return `<img src="${base}.webp" alt="" loading="lazy" decoding="async">`;
   const [w,h] = dims;
