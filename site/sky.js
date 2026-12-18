@@ -1,0 +1,300 @@
+/* Ankara, from the air. No remote services, animation libraries or storage. */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const root = document.documentElement;
+  const hero = $('.hero'), sky = $('.skyline'), canvas = $('.atmosphere');
+  const ctx = canvas.getContext('2d'), sun = $('.orb');
+  const rtl = root.dir === 'rtl';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const {T} = JSON.parse($('#bp-data').textContent);
+  const dark = () => root.dataset.theme === 'dark';
+  const plane = $('.airmail'), route = $('#airpath'), mask = $('#wake use');
+  const length = route.getTotalLength();
+  const dialog = $('.stationery');
+  const TAU = 2 * Math.PI;
+  const clamp = n => Math.min(1, Math.max(0,n));
+  let width, height, scale, x0, y0, copyBox;
+  const X = x => rtl ? width - x0 - scale*x : x0 + scale*x;
+  const Y = y => y0 + y*scale;
+  function fit() {
+    const base = hero.getBoundingClientRect(), art = sky.getBoundingClientRect();
+    width = base.width; height = base.height;
+    const hello=$('.greeting').getBoundingClientRect(), buttons=$('.hero__actions').getBoundingClientRect();
+    copyBox = {left:hello.left-15,right:hello.right+15,top:hello.top-base.top-10,bottom:buttons.bottom-base.top+12};
+    const ratio = Math.min(devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    // Match the cover crop and percentage anchors in ankara.css.
+    scale = Math.max(art.width / 1914, art.height / 822);
+    const position = parseFloat(getComputedStyle(sky).backgroundPositionX) / 100;
+    x0 = (width - scale*1914)*position;
+    y0 = height - scale*822;
+    sun.style.setProperty('--sun-x', X(1369)+'px');
+    sun.style.setProperty('--sun-y', Y(409)+'px');
+    sun.style.setProperty('--diameter', 285*scale+'px');
+    sun.hidden = false;
+  }
+  fit();
+  const resizer = new ResizeObserver(fit);
+  resizer.observe(hero); resizer.observe(sky);
+  const flight = $('.flight');
+  flight.hidden = false;
+  mask.style.strokeDasharray = length+' '+length;
+  function fly() {
+    const start = performance.now() + 380;
+    plane.classList.remove('landed');
+    function frame(now) {
+      const u = reduced.matches ? 1 : clamp((now-start)/2500);
+      const progress = u<.7 ? u/.85 : 1 - Math.pow(1-u,2)/.51;
+      const d = progress*length;
+      const a = route.getPointAtLength(d), b = route.getPointAtLength(Math.max(0,d-2));
+      mask.style.strokeDashoffset = length - d;
+      plane.style.left = a.x/3.6+'%';
+      plane.style.top = a.y/1.1+'%';
+      plane.style.opacity = clamp(u*7);
+      const bearing = Math.atan2(a.y-b.y, a.x-b.x)*180/Math.PI;
+      plane.style.setProperty('--bank', (bearing+21)+'deg');
+      if (u<1) requestAnimationFrame(frame);
+      else plane.classList.add('landed');
+    }
+    frame(start-380);
+  }
+  fly();
+
+  // A seeded sky stays in place through a theme change.
+  let seed = 1937;
+  const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+  const stars = Array.from({length:122}, () => [random(), random(), random()*TAU, random()]);
+  const lights = Array.from({length:135}, () => {
+    const x = 530 + random()*1370;
+    return [x, 746 - (x-530)*.135 + random()*77, random()*TAU];
+  });
+  const pointer = { x:-1000, y:-1000 };
+  const track = e => {
+    const b = hero.getBoundingClientRect();
+    pointer.x=e.clientX-b.left; pointer.y=e.clientY-b.top;
+  };
+  const leave = () => { pointer.x=-1000; pointer.y=-1000; };
+  hero.addEventListener('pointermove',track,{passive:true});
+  hero.addEventListener('pointerdown',track,{passive:true});
+  hero.addEventListener('pointerleave',leave);
+  hero.addEventListener('pointercancel',leave);
+  function dot(x,y,r,fill,alpha) {
+    ctx.globalAlpha = clamp(alpha); ctx.fillStyle=fill; ctx.beginPath();
+    ctx.arc(x,y,r,0,TAU); ctx.fill();
+  }
+  function twinkle(x,y,size,alpha) {
+    dot(x,y,size*.42,'#fffbdc',alpha);
+    ctx.beginPath(); ctx.moveTo(x-size*2.1,y); ctx.lineTo(x+size*2.1,y);
+    ctx.moveTo(x,y-size*2.5); ctx.lineTo(x,y+size*2.5);
+    ctx.lineWidth=.95; ctx.strokeStyle='#ffe7b0'; ctx.stroke();
+  }
+  function night(t) {
+    const reach = Math.min(156,width*.19);
+    const chain = [];
+    for(const [a,b,phase,weight] of stars) {
+      const x = width*a, y = b*Y(510);
+      if (x>copyBox.left && x<copyBox.right && y>copyBox.top && y<copyBox.bottom) continue;
+      if (Math.hypot(x-X(1369), y-Y(409))<155*scale) continue;
+      const d = Math.hypot(x-pointer.x,y-pointer.y);
+      const focus = clamp(1-d/reach);
+      const alpha = .5+.4*Math.sin(t*1.4+phase);
+      if (d<reach) chain.push([x,y,d]);
+      if (weight>.86 || focus>0) twinkle(x,y,.6+weight+focus,alpha+focus);
+      else dot(x,y,.5+weight,'#ffe4bc',alpha);
+    }
+    let px=pointer.x, py=pointer.y;
+    for(const [x,y,d] of chain.sort((a,b)=>a[2]-b[2]).slice(0,5)) {
+      ctx.strokeStyle='#ffdfa3'; ctx.globalAlpha=.62*(1-d/reach);
+      ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(x,y); ctx.stroke();
+      px=x; py=y;
+    }
+    for(const [x,y,p] of lights) {
+      const glow = Math.pow(.5+.5*Math.sin(t*1.4+p),4);
+      if(glow<.03) continue;
+      dot(X(x),Y(y),3*scale,'#ffa359',glow*.32);
+      dot(X(x),Y(y),Math.max(.6,scale*1.2),'#ffefa7',glow);
+    }
+    const pass = (t+.1)%7.4;
+    if (pass<1.55) {
+      const u=pass/1.55, x=X(1460-585*u), y=Y(60+204*u);
+      const tx=x+(rtl?-1:1)*190*scale, ty=y-66*scale;
+      const tail=ctx.createLinearGradient(tx,ty,x,y);
+      tail.addColorStop(0,'#ffe8c200'); tail.addColorStop(1,'#fff6cf');
+      ctx.globalAlpha=Math.sin(u*Math.PI); ctx.lineWidth=1.8;
+      ctx.strokeStyle=tail; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(x,y); ctx.stroke();
+      twinkle(x,y,2.3,ctx.globalAlpha);
+    }
+  }
+  // Wing pairs have a shared shoulder and distinct, phase shifted wing tips.
+  function swifts(t) {
+    const u = ((t+2)%17)/12;
+    if (u>1) return;
+    for(let i=0;i<5;i++) {
+      const x=X(1980-u*1180+42*i), y=Y(263+82*Math.sin(5*u+i*.24)+i%3*23);
+      const size=scale*(.75+.27*(i%3));
+      const flap=Math.sin(t*9.5+i*2)*(.6+.4*Math.cos(t*1.8+i));
+      ctx.save(); ctx.globalAlpha=.9*clamp((.85-u)*8); ctx.translate(x,y);
+      ctx.rotate(-.22*Math.cos(5*u)+flap*.16); ctx.scale(size,size);
+      ctx.beginPath(); ctx.moveTo(-14,-4+flap*8);
+      ctx.quadraticCurveTo(-6,-5+flap*4,0,0);
+      ctx.quadraticCurveTo(6,-7+flap*4,13,-6+flap*8);
+      ctx.quadraticCurveTo(6,-5+flap*4,1,3);
+      ctx.lineTo(1,6); ctx.lineTo(-2,3);
+      ctx.quadraticCurveTo(-6,-3+flap*4,-14,-4+flap*8);
+      ctx.fillStyle='#183149'; ctx.fill(); ctx.restore();
+    }
+  }
+  let visible=false, frameId=0, previous=0, elapsed=0, nightTime=0;
+  function draw(now) {
+    if(now-previous>=32) {
+      const dt = Math.min(.08,(now-previous)/1000);
+      elapsed+=dt; previous=now;
+      ctx.clearRect(0,0,width,height);
+      if(dark()) { nightTime+=dt; night(nightTime); }
+      else { nightTime=0; swifts(elapsed); }
+      const blink=Math.pow(.5+.5*Math.cos(elapsed*3.25),9);
+      dot(X(1495),Y(191),Math.max(4,scale*9),'#ff582d',blink*.35);
+      dot(X(1495),Y(191),Math.max(1.8,scale*2.8),'#ffde90',blink);
+    }
+    frameId=requestAnimationFrame(draw);
+  }
+  function refresh() {
+    cancelAnimationFrame(frameId);
+    if (visible && !document.hidden && !reduced.matches && !dialog.open) frameId=requestAnimationFrame(draw);
+    else if(reduced.matches) ctx.clearRect(0,0,width,height);
+  }
+  new IntersectionObserver(([entry]) => { visible=entry.isIntersecting; refresh(); }).observe(hero);
+  document.addEventListener('visibilitychange',refresh);
+  reduced.addEventListener('change',refresh);
+  const reveal = new IntersectionObserver(entries => {
+    for(const {target,isIntersecting} of entries) {
+      if(!isIntersecting) continue;
+      reveal.unobserve(target);
+      if(reduced.matches || !target.animate) continue;
+      const dir = target.matches('.card--md') ? 1 : -1;
+      const start = target.matches('.card') ? 'translateY(34px) rotate('+(dir*1.2)+'deg)' : 'translateY(21px)';
+      target.animate([{opacity:.22,transform:start},{opacity:1,transform:'none'}], {
+        duration:680, delay:dir===1?90:0, easing:'cubic-bezier(.18,.78,.22,1)',fill:'backwards'
+      });
+    }
+  },{threshold:.05});
+  document.querySelectorAll('.bento .card, .section__title, .lane, .now__photo, .contact__title, .faq__list details').forEach(el=>reveal.observe(el));
+
+  const paper = $('.souvenir'), c = paper.getContext('2d');
+  const input = $('.inscription input'), flip = $('[data-flip]'), save = $('[data-save]');
+  const error = $('[data-post-error]');
+  const pictures = new Map();
+  let mode, picture, active=0;
+  input.placeholder=T['post.greeting'];
+  function printCard() {
+    if(!picture) return;
+    const night = mode === 'night';
+    const ink = night ? '#ffeed0' : '#10243b';
+    const accent = night ? '#ffac72' : '#c94117';
+    const message = input.value.trim() || input.placeholder;
+    paper.setAttribute('aria-label','Ankara · '+message);
+    c.fillStyle='#fff6de'; c.fillRect(0,0,1800,1080);
+    c.save(); c.beginPath(); c.rect(32,32,1736,1016); c.clip();
+    c.drawImage(picture,0,0,1914,822,-270,32,2366,1016);
+    c.fillStyle=ink;
+    c.font='600 24px Schibsted, sans-serif';
+    c.letterSpacing='5px';
+    c.fillText('TÜRKİYE   /   06',115,164);
+    c.letterSpacing='-6px';
+    c.font='530 169px "Newsreader Variable", Georgia, serif';
+    c.fillText('Ankara',102,365);
+    const end = c.measureText('Ankara').width+113;
+    c.beginPath(); c.arc(end,353,12,0,TAU); c.fillStyle=accent; c.fill();
+    c.letterSpacing='0px';
+    c.fillRect(116,419,104,5);
+    const segments = typeof Intl.Segmenter === 'function'
+      ? [...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(message)].map(s=>s.segment)
+      : [...message];
+    function linesAt(size) {
+      c.font='500 '+size+'px Schibsted, sans-serif';
+      const lines=[]; let row='';
+      for(const char of segments) {
+        if(c.measureText(row+char).width>695) {
+          const at = row.lastIndexOf(' ');
+          const cut = at>row.length*.5 ? at+1 : row.length;
+          lines.push(row.slice(0,cut).trim()); row=row.slice(cut);
+        }
+        row+=char;
+      }
+      if(row.trim()) lines.push(row.trim());
+      return lines;
+    }
+    let size=58, rows=linesAt(size);
+    while(rows.length>3 && size>21) rows=linesAt(--size);
+    const fromRight = /^[^\p{L}]*[\u0590-\u08ff]/u.test(message);
+    c.direction=fromRight?'rtl':'ltr'; c.textAlign=fromRight?'right':'left';
+    c.fillStyle=ink;
+    rows.forEach((row,i)=>c.fillText(row,fromRight?810:114,525+i*size*1.32));
+    c.restore();
+    // Postal cancellation engraved in the sky.
+    c.save(); c.translate(1530,154); c.rotate(.17);
+    c.strokeStyle=ink; c.fillStyle=ink; c.globalAlpha=.76; c.lineWidth=3;
+    for(const r of [99,88]) { c.beginPath(); c.arc(0,0,r,0,TAU); c.stroke(); }
+    c.textAlign='center'; c.font='700 21px Schibsted, sans-serif';
+    c.fillText('ANKARA',0,-35); c.fillText('burak.pm',0,50);
+    c.beginPath(); c.moveTo(-85,-22); c.lineTo(85,-22); c.moveTo(-85,24); c.lineTo(85,24); c.stroke();
+    c.font='600 23px Schibsted, sans-serif';
+    c.fillText(new Date().toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Istanbul'}),0,9);
+    for(let j=-1;j<=1;j++) {
+      c.beginPath(); c.moveTo(-256,17*j); c.bezierCurveTo(-195,17*j-40,-152,17*j+38,-93,17*j); c.stroke();
+    }
+    c.restore();
+  }
+  async function changePrint(next, rotate) {
+    const request = ++active;
+    save.disabled=flip.disabled=true;
+    error.hidden=true;
+    try {
+      if(!pictures.has(next)) {
+        const image = new Image();
+        image.src='/assets/art/ankara-'+next+'.webp';
+        await image.decode();
+        pictures.set(next,image);
+      }
+      await document.fonts.ready;
+      if(request!==active) return;
+      if(rotate && !reduced.matches && paper.animate) {
+        await paper.animate([{transform:'rotate(-1deg)'},{transform:'rotateY(90deg)'}],{duration:210,easing:'ease-in'}).finished;
+        if(request!==active) return;
+        paper.animate([{transform:'rotateY(-90deg)'},{transform:'rotate(-1deg)'}],{duration:310,easing:'ease-out'});
+      }
+      picture=pictures.get(next); mode=next;
+      flip.querySelector('span').textContent=T[mode==='night'?'post.day':'post.night'];
+      flip.querySelector('svg').innerHTML=mode==='night'?$('.orb .i-sun').innerHTML:$('.orb .i-moon').innerHTML;
+      printCard();
+      save.disabled=false;
+    } catch {
+      if(request===active) { error.textContent=T['post.retry']; error.hidden=false; }
+    } finally { if(request===active) flip.disabled=false; }
+  }
+  function openPostcard() {
+    dialog.showModal(); refresh();
+    changePrint(dark()?'night':'day',false);
+  }
+  document.querySelectorAll('[data-post]').forEach(el=>{
+    el.hidden=false;
+    el.addEventListener('click',openPostcard);
+  });
+  input.addEventListener('input', printCard);
+  flip.addEventListener('click',()=>changePrint(mode==='night'?'day':'night',true));
+  dialog.querySelector('.sheet__close').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',e=>{ if(e.target===dialog) dialog.close(); });
+  dialog.addEventListener('close',()=>{ active++; refresh(); });
+  save.addEventListener('click',()=>{
+    const link=document.createElement('a');
+    link.href=paper.toDataURL('image/png');
+    link.download='Ankara-'+mode+'.png';
+    link.click();
+    if(!reduced.matches && paper.animate) paper.animate([
+      {transform:'rotate(-1deg)'},{transform:'rotate(1deg) scale(.965)'},{transform:'rotate(-1deg)'}
+    ],{duration:380});
+  });
+
+})();

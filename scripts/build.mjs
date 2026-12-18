@@ -7,12 +7,13 @@
 // Copy lives in site/i18n/<lang>.json (English is the fallback for any missing key) and
 // project structure in site/i18n/_projects.json. Asset links get a content hash (?v=...)
 // so the one year cache in _headers is safe. No dependencies: `node scripts/build.mjs`.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'site');
 const OUT = path.join(ROOT, 'dist');
 const SITE = 'https://burak.pm';
@@ -147,8 +148,8 @@ function headTags({ lang, title, description, canonical, pathOf, image, type = '
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${SITE}${canonical}">
 ${alternatesFor(pathOf)}
-<meta name="theme-color" content="#E9ECF2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#10131F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffebcc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101f34" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="${type}">
 <meta property="og:site_name" content="Burak Çevik">
 <meta property="og:url" content="${SITE}${canonical}">
@@ -160,12 +161,14 @@ ${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alt
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">${extra}
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/horizon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css?v=1">
+<link rel="stylesheet" href="/ankara.css?v=1">
+${type === 'profile' ? '<link rel="stylesheet" href="/motion.css?v=1"><link rel="stylesheet" href="/studio.css?v=1">' : ''}
 <script src="/boot.js?v=1"></script>
 <script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
@@ -181,16 +184,11 @@ const ICON_GLOBE = '<svg class="i-globe" viewBox="0 0 24 24" aria-hidden="true">
 // adds a "suggested for you" row from the visitor's country or browser.
 const ICON_CHECK = '<svg class="langs__check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function langMenu(lang, pathOf) {
-  let dn = null;
-  try { dn = new Intl.DisplayNames([LANG[lang].hl], { type: 'language' }); } catch (e) { /* no ICU data */ }
-  const local = (L) => { try { const n = dn ? dn.of(L.hl) : ''; return n && n.toLowerCase() !== L.name.toLowerCase() ? n.charAt(0).toLocaleUpperCase(LANG[lang].hl) + n.slice(1) : ''; } catch (e) { return ''; } };
   return `<details class="langs" data-langs>
       <summary class="tool" aria-label="${esc(t(lang, 'aria.lang'))}" title="${esc(t(lang, 'lang.title'))}">${ICON_GLOBE}<span>${lang.toUpperCase()}</span></summary>
       <div class="langs__panel">
-        <p class="langs__title">${esc(t(lang, 'lang.title'))}<span>${LANGS.length}</span></p>
-        <a class="langs__suggest" data-lang-suggest hidden href="#"><span class="langs__code" data-lang-suggest-code></span><span class="langs__names"><b data-lang-suggest-name></b><small>${esc(t(lang, 'lang.suggested'))}</small></span></a>
         <ul class="langs__list">${LANGS.map((L) => `
-          <li><a href="${pathOf(L.code)}" hreflang="${L.hl}" data-lang-link="${L.code}"${L.code === lang ? ' aria-current="true"' : ''}><span class="langs__code">${L.code.toUpperCase()}</span><span class="langs__names"><b lang="${L.hl}"${L.dir ? ` dir="${L.dir}"` : ''}>${esc(L.name)}</b>${local(L) ? `<small>${esc(local(L))}</small>` : ''}</span>${L.code === lang ? ICON_CHECK : ''}</a></li>`).join('')}
+          <li><a href="${pathOf(L.code)}" hreflang="${L.hl}" data-lang-link="${L.code}"${L.code === lang ? ' aria-current="true"' : ''}><bdi lang="${L.hl}">${esc(L.name)}</bdi>${L.code === lang ? ICON_CHECK : ''}</a></li>`).join('')}
         </ul>
       </div>
     </details>`;
@@ -311,6 +309,7 @@ ${topbar(lang, pathOf)}
       <ul class="tags pp__tags">${p.tags.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       ${p.id === 'minik' ? appCard(lang) + pageData(lang) : ''}
       <div class="pp__foot">
+        ${p.id === 'dash' ? `<a class="btn btn--ghost" href="${homePath(lang)}#demo">${esc(t(lang, 'board.title'))}</a>` : ''}
         ${p.link ? `<a class="btn btn--solid" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t(lang, 'card.visit'))}</a>` : ''}
         <a class="btn ${p.link ? 'btn--ghost' : 'btn--solid'}" href="${homePath(lang)}#contact">${esc(t(lang, 'hero.cta2'))}</a>
         <a class="btn btn--ghost" href="${listPath(lang)}">${esc(t(lang, 'projects.all'))}</a>
@@ -375,7 +374,7 @@ function sub(html, from, to) {
   return html.replace(from, to);
 }
 
-const TEMPLATE = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+const TEMPLATE = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 function homePage(lang) {
   const url = homePath(lang);
   const ld = [
@@ -386,7 +385,7 @@ function homePage(lang) {
     { '@type': 'FAQPage', '@id': `${SITE}${url === '/' ? '/' : url}#faq`, inLanguage: LANG[lang].hl, mainEntity: [1, 2, 3].map((n) => ({
       '@type': 'Question', name: t(lang, `faq.q${n}`), acceptedAnswer: { '@type': 'Answer', text: t(lang, `faq.a${n}`) } })) }
   ];
-  const extra = `\n<meta property="profile:first_name" content="Burak">\n<meta property="profile:last_name" content="Çevik">`;
+  const extra = `\n<link rel="preload" href="/assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>\n<meta property="profile:first_name" content="Burak">\n<meta property="profile:last_name" content="Çevik">`;
   let html = TEMPLATE;
   html = html.replace(/^<!doctype html>\n<html[^>]*>/, htmlOpen(lang));
   html = html.replace(/<head>[\s\S]*?<\/head>/, `<head>\n${headTags({ lang, title: t(lang, 'title'), description: t(lang, 'meta.description'), canonical: url, pathOf: homePath, image: homeOg(lang), type: 'profile', ld, extra })}\n</head>`);

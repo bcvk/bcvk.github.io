@@ -1,5 +1,28 @@
 # burak.pm
 
+## Ankara tasarımı
+
+Yerel önizleme için proje klasöründe Node.js ile şu komutları çalıştırın.
+
+```sh
+node scripts/build.mjs
+node scripts/preview.cjs
+```
+
+Türkçe sayfa http://127.0.0.1:5281/tr adresinde açılır. Önizleme sunucusu yalnızca bu cihazdan erişime izin verir. Farklı bir port için `node scripts/preview.cjs 5300` kullanabilirsiniz.
+
+Bu önizleme yalnızca statik dosyaları sunar. İletişim formu posta uygulamasına yönlenir. Ziyaretçi haritası yerel önizlemede 18 Aralık 2026 tarihli ülke toplamlarını gösterir. Canlı sayım ve şarkı önerileri için Cloudflare Functions gerekir.
+
+Gündüz ve gece çizimleri `site/assets/art/ankara-day.webp` ile `site/assets/art/ankara-night.webp` dosyalarındadır. İkisi de bu tasarım için ImageGen ile üretildi. Görsel düzen `site/ankara.css`, dil metinleri `site/i18n` içindedir.
+
+## Etkileşimler
+
+Güneş veya ay tema değiştirir. Kâğıt uçak kartpostal düzenleyicisini açar. Ziyaretçi manzarayı değiştirip kendi mesajıyla 1800 × 1080 piksel PNG indirebilir. Çipik kartındaki düğme ise dört desenli bir yazıcı simülasyonu açar. Bu demo mikrofon veya fiziksel yazıcı kullanmaz. Çıkartma 720 × 536 piksel PNG olarak kaydedilir.
+
+Her iki görsel de tarayıcıda oluşturulur. Girilen metinler sunucuya iletilmez. Hareketler `site/motion.css`, gece ve gündüz sahnesi ile kartpostal `site/sky.js`, çıkartma simülasyonu `site/printer.js` içindedir. Yeni animasyonlar cihazın hareket azaltma tercihine uyar.
+
+Destek simülasyonundaki gelen kutusu ve canlı akış aynı kurgusal talepleri paylaşır. Kariyer bölümündeki dört çizim ImageGen ile bu site için hazırlandı ve `site/assets/career.webp` dosyasındadır. Ziyaretçi haritasındaki çizgiler ülkeleri Ankara ile birleştirir ve gerçek zamanlı bağlantı rotalarını göstermez. İletişim formundaki pul konu seçer. Mektup önizlemesi gönderim yapmaz. Bu etkileşimlerin kodu `site/app.js` ve `site/studio.css` dosyalarındadır.
+
 [Burak Çevik](https://burak.pm)'s personal site, live at [burak.pm](https://burak.pm).
 Plain HTML, CSS and JavaScript with a tiny build step and Cloudflare Pages Functions.
 

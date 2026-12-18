@@ -23,25 +23,12 @@
   const t = (k) => T[k];
 
   function applyLang() {
-    const title = $('[data-split]'); if (title) splitTitle(title, title.textContent);
     $('[data-palette-input]').placeholder = t('palette.ph');
     renderProjects();
     renderStep(activeStep, false);
     syncPauseLabel();
   }
 
-  function splitTitle(el, text) {
-    el.setAttribute('aria-label', text);
-    el.innerHTML = '';
-    text.split(' ').forEach((w, i, arr) => {
-      const s = document.createElement('span');
-      s.className = 'w'; s.setAttribute('aria-hidden', 'true');
-      s.style.setProperty('--i', i);
-      s.textContent = w;
-      el.appendChild(s);
-      if (i < arr.length - 1) el.appendChild(document.createTextNode(' '));
-    });
-  }
 
   // The command menu's language entry opens the language menu in the top bar.
   function openLangs() {
@@ -62,11 +49,32 @@
     try {
       const vt = document.startViewTransition(fn);
       ['ready', 'finished', 'updateCallbackDone'].forEach((k) => { if (vt[k] && vt[k].catch) vt[k].catch(() => {}); });
+      return vt;
     } catch (e) { fn(); }
   }
-  const toggleTheme = () => {
+  let switching = false;
+  const toggleTheme = async () => {
+    if (switching) return;
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    transition(() => setTheme(next, true));
+    if (reduced.matches || !document.startViewTransition) { setTheme(next, true); return; }
+    switching = true;
+    try {
+      const sun = $('.orb').getBoundingClientRect();
+      const center = sun.bottom > 0 && sun.width ? sun : $('.tool[data-action="theme"]').getBoundingClientRect();
+      const x = center.left + center.width / 2, y = center.top + center.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const img = new Image();
+      img.src = '/assets/art/ankara-' + (next === 'dark' ? 'night' : 'day') + '.webp';
+      await Promise.race([img.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 550))]);
+      root.style.setProperty('--origin', x+'px '+y+'px');
+      root.style.setProperty('--radius', Math.ceil(radius)+'px');
+      root.classList.add('eclipse');
+      const vt = transition(() => setTheme(next, true));
+      if (vt) await vt.finished.catch(() => {});
+    } finally {
+      root.classList.remove('eclipse');
+      switching = false;
+    }
   };
 
   /* ---------------------------------------------------------------- toast */
@@ -175,6 +183,94 @@
   let langNames;
   const langName = (code) => { try { return langNames ? langNames.of(code) : code.toUpperCase(); } catch (e) { return code.toUpperCase(); } };
 
+  // The selected request is reserved while the visitor reads it.
+  let current = null, flowMode = false, advance = 0, serial = 0;
+  const tickets = $('.tickets'), response = $('.ticket-body'), verdict = $('.verdict');
+  const laneButtons = $$('[data-lane]');
+  laneButtons.forEach((b, i) => {
+    $('span', b).textContent = t('board.lanes')[i];
+    b.addEventListener('click', () => {
+      if (!current || current.state !== 'open' || flowMode) return;
+      if (current.m.i !== i) {
+        b.classList.add('miss');
+        verdict.textContent = t('studio.retry');
+        return;
+      }
+      queue.resolve(current, 'you');
+      b.classList.add('hit');
+      if (!reduced.matches) {
+        const from=b.getBoundingClientRect(), to=$('[data-stat="you"]').getBoundingClientRect();
+        const marker=document.createElement('span');
+        marker.className='score-plus'; marker.textContent='+1'; marker.setAttribute('aria-hidden','true');
+        document.body.append(marker);
+        const x=from.x+from.width*.7, y=from.y;
+        marker.style.left=x+'px'; marker.style.top=y+'px';
+        marker.animate([{transform:'scale(.6)'},{offset:.24,transform:'translateY(-26px) scale(1.2)'},
+          {transform:'translate('+(to.right-x)+'px,'+(to.y-y)+'px) scale(.75)',opacity:0}],{duration:850,easing:'ease-in-out'}).finished.then(()=>marker.remove());
+      }
+      verdict.textContent = '✓ ' + t('studio.right');
+      advance = setTimeout(() => {
+        current = null;
+        if (!flowMode) refreshDesk(queue);
+      }, 1150);
+    });
+  });
+  function readTicket(item) {
+    clearTimeout(advance);
+    current = item;
+    verdict.textContent = '';
+    laneButtons.forEach(b => b.classList.remove('hit','miss'));
+    const m = item.m, translation = lang === m.l ? '' : lang === 'tr' ? m.tr : m.en;
+    response.innerHTML = '<div class="ticket-meta"><span dir="ltr">#' + (1000+item.id) + '</span><span>' +
+      esc(t('ch.'+m.c)) + ' · ' + esc(langName(m.l)) + '</span><b class="level level-'+m.p+'">'+esc(t('legend.p'+m.p))+'</b><small class="sla-clock"></small></div>' +
+      '<h3 aria-live="polite" lang="'+m.l+'" dir="auto">'+esc(m.s)+'</h3><p dir="auto">'+esc(translation || '')+'</p>';
+    if (!reduced.matches) response.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320});
+  }
+  function refreshDesk(q) {
+    const open = q.items.filter(it => it.state === 'open');
+    if (!open.length && !current) { q.spawn(); open.push(q.items.at(-1)); }
+    if (!current) readTicket(open[0]);
+    const clock=$('.sla-clock');
+    if (clock) {
+      const w=Math.floor(q.wait(current)), goal=SLA[current.m.p];
+      const label='SLA '+w+' / '+goal+' '+t('unit.min');
+      if(clock.textContent!==label) clock.textContent=label;
+      clock.classList.toggle('late',w>goal);
+    }
+    stat('waiting',open.length);
+    const remaining = new Set(open.map(it => String(it.id)));
+    for (const b of Array.from(tickets.children)) if (!remaining.has(b.dataset.ticket)) b.remove();
+    for (const it of open) {
+      let b = tickets.querySelector('[data-ticket="'+it.id+'"]');
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.dataset.ticket = it.id;
+        const m = it.m;
+        b.innerHTML = '<i class="lang-disc disc-'+it.id%5+'">'+esc(m.l.toUpperCase())+'</i><span><b>'+esc(langName(m.l))+
+          '</b><small dir="auto">'+esc(m.s)+'</small></span><i class="pr pr--'+m.p+'"></i>';
+        b.addEventListener('click', () => { if (it.state==='open') { readTicket(it); refreshDesk(q); } });
+        tickets.append(b);
+      }
+      const on = it === current;
+      if (b.getAttribute('aria-pressed') !== String(on)) {
+        b.setAttribute('aria-pressed',String(on));
+        if (on && !b.matches(':focus')) {
+          if(tickets.scrollWidth > tickets.clientWidth) tickets.scrollLeft = b.offsetLeft - tickets.clientWidth/2 + b.offsetWidth/2;
+          else tickets.scrollTop = b.offsetTop - tickets.clientHeight/2 + b.offsetHeight/2;
+        }
+      }
+    }
+  }
+  $$('[data-mode]').forEach(button => button.addEventListener('click', () => {
+    flowMode = button.dataset.mode === 'flow';
+    $('.board').classList.toggle('flow-mode',flowMode);
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed',String(b===button)));
+    if (flowMode) { clearTimeout(advance); current=null; }
+    else if (queue) refreshDesk(queue);
+  }));
+
+
+  const opening = [BY_LANG.es[0], BY_LANG.tr[4], BY_LANG.en[1], BY_LANG.fr[0], BY_LANG.tr[6]];
   class Queue {
     constructor(canvas) {
       this.c = canvas; this.x = canvas.getContext('2d');
@@ -193,7 +289,7 @@
         const hit = this.hit(e.clientX - r.left, e.clientY - r.top, e.pointerType === 'touch' ? 14 : 3);
         if (hit) this.resolve(hit, 'you');
       });
-      new IntersectionObserver(([en]) => { this.visible = en.isIntersecting; }, { threshold: 0 }).observe(canvas);
+      new IntersectionObserver(([en]) => { this.visible = en.isIntersecting; }, { threshold: 0 }).observe($('.board'));
       const seed = this.w < 480 ? 4 : 7;
       for (let i = 0; i < seed; i++) this.spawn(-60 + this.w * 0.62 * (i / seed), true);
       this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
@@ -235,8 +331,9 @@
       it.w = Math.ceil(c.measureText(txt).width) + (this.tiny ? 44 : this.compact ? 50 : 62);
     }
     spawn(x0, warm) {
-      const m = pickMessage();
-      const it = { m, x: x0 !== undefined ? x0 : -220, y: 0, vy: 0, lane: null, state: 'open', a: warm ? 1 : 0, s: 1,
+      let m = opening[serial] || pickMessage();
+      for (let j=0; j<6 && this.items.some(it=>it.m===m && it.state==='open'); j++) m=pickMessage();
+      const it = { id: ++serial, m, x: x0 !== undefined ? x0 : -220, y: 0, vy: 0, lane: null, state: 'open', a: warm ? 1 : 0, s: 1,
         born: this.clock - (warm ? Math.random() * 6 : 0), wob: Math.random() * 6.28, speed: 34 + Math.random() * 16 };
       this.measure(it);
       if (x0 === undefined) it.x = -it.w - 6;
@@ -288,7 +385,11 @@
     setTraffic(k) { this.traffic = k; this.spawnT = Math.min(this.spawnT, 0.3); }
     loop(now) {
       const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-      if (this.visible && !document.hidden) { if (!this.paused) this.update(dt, now); this.draw(now); }
+      if (this.visible && !document.hidden) {
+        if (!this.paused) this.update(dt, now);
+        if (flowMode) this.draw(now);
+        else if (!this.refreshAt || now >= this.refreshAt) { refreshDesk(this); this.refreshAt=now+250; }
+      }
       requestAnimationFrame(this.loop);
     }
     update(dt, now) {
@@ -301,7 +402,7 @@
 
       // agents pick the head of their lane and work it for a few minutes
       this.agents.forEach((ag, li) => {
-        if (ag.busy && this.clock >= ag.until) { const it = ag.busy; ag.busy = null; ag.pulse = 1; this.resolve(it, 'team'); }
+        if (ag.busy && ag.busy !== current && this.clock >= ag.until) { const it = ag.busy; ag.busy = null; ag.pulse = 1; this.resolve(it, 'team'); }
         ag.pulse = Math.max(0, ag.pulse - dt * 2);
       });
       // lane queues: order by arrival at the router, head sits next to its agent
@@ -526,11 +627,12 @@
     const data = t('path.steps')[i];
     const panel = $('.path__panel');
     $('[data-path-when]').textContent = data[0]; $('[data-path-text]').textContent = data[1];
-    $$('.path__art .scene').forEach((sc) => {
-      const on = +sc.dataset.scene === i;
-      if (on && animate) { sc.classList.remove('is-on'); void sc.getBoundingClientRect(); }
-      sc.classList.toggle('is-on', on);
-    });
+    panel.dataset.scene = i;
+    $('.career-role').textContent = t('path.s'+(i+1)+'.role');
+    $('.career-nav b').textContent = '0'+(i+1);
+    if(animate && !reduced.matches) $('.career-frame').animate([
+      {clipPath:'inset(0 0 0 30%)',opacity:.3},{clipPath:'inset(0)',opacity:1}
+    ],{duration:510,easing:'cubic-bezier(.17,.78,.18,1)'});
     if (animate) { panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap'); }
     const rail = $('.path__rail span');
     if (rail) rail.style.setProperty('--p', (i / (steps.length - 1)) * 100 + '%');
@@ -544,8 +646,9 @@
     wrap.innerHTML = '';
     P.forEach((_, i) => {
       const p = project(i);
-      const b = document.createElement('a');
-      b.href = projectUrl(p);
+      const playable = p.id === 'chip' || p.id === 'dash';
+      const b = document.createElement(playable ? 'article' : 'a');
+      if (!playable) b.href = projectUrl(p);
       b.className = `card card--${p.size}${p.tone ? ' card--' + p.tone : ''}`;
       b.dataset.cats = p.cats.join(' ');
       b.dataset.ev = 'project-' + p.id;
@@ -558,9 +661,32 @@
           : `<img src="/assets/art/${p.art || p.id}.webp" alt="" loading="lazy" decoding="async">`}</span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${t('card.more')}</span>${p.noai ? `<span class="noai">${t('card.noai')}</span>` : ''}</span></span>`;
+      let details = b;
+      if (playable) {
+        details = document.createElement('a');
+        details.href = projectUrl(p);
+        details.className = 'read-project';
+        details.textContent = p.title;
+        b.querySelector('h3').replaceChildren(details);
+        const play = document.createElement('button');
+        play.type = 'button';
+        play.className = 'play-project';
+        play.textContent = t(p.id === 'chip' ? 'print.try' : 'board.title');
+        play.addEventListener('click', () => {
+          if (p.id === 'dash') goTo('#demo');
+          else { openSheet(i); $('[data-printer-toggle]').click(); }
+        });
+        b.append(play);
+      }
       // A plain click opens the quick view; new tab, middle click and crawlers follow the link.
-      b.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !sheet.showModal) return; e.preventDefault(); openSheet(i); });
-      b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', e.clientX - r.left + 'px'); b.style.setProperty('--my', e.clientY - r.top + 'px'); });
+      details.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !sheet.showModal) return; e.preventDefault(); openSheet(i); });
+      b.addEventListener('pointermove', (e) => {
+        if (reduced.matches || e.pointerType !== 'mouse') return;
+        const r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        b.style.setProperty('--mx', x + 'px'); b.style.setProperty('--my', y + 'px');
+        b.style.setProperty('--tilt', (x / r.width - .5) * 13 + 'deg');
+        b.style.setProperty('--pitch', (.5 - y / r.height) * 10 + 'deg');
+      });
       wrap.appendChild(b);
       if (p.id === 'minik' && appCard) wrap.appendChild(appCard);
     });
@@ -592,6 +718,9 @@
   function openSheet(i, fromHash) {
     const p = project(i);
     sheetId = p.id;
+    sheet.dataset.current = p.id;
+    sheet.scrollTop = 0;
+    $('[data-sheet-demo]').hidden = p.id !== 'dash';
     $('[data-sheet-glyph]').innerHTML = `<img src="/assets/art/${p.art || p.id}.webp" alt="">`;
     $('[data-sheet-title]').textContent = p.title;
     $('[data-sheet-lede]').textContent = p.lede;
@@ -605,7 +734,7 @@
     if (!fromHash) history.replaceState(null, '', location.pathname + location.search + '#' + p.id);
     if (!sheet.open) sheet.showModal();
   }
-  sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close]')) sheet.close(); });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-close], [data-sheet-demo]')) sheet.close(); });
   sheet.addEventListener('close', () => {
     sheetId = null;
     if (P.some((x) => '#' + x.id === location.hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -866,7 +995,8 @@
   const vm = { data: null, ready: false, selected: null };
   const regionName = (cc) => { try { return new Intl.DisplayNames([hl], { type: 'region' }).of(cc); } catch (e) { return cc; } };
   // The visit is counted after the first real interaction, the map data only loads when the section gets close.
-  const visitReq = human.then(() => fetch('/api/visits', { method: 'POST', headers: { Accept: 'application/json' } })).catch(() => null);
+  const previewHost = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const visitReq = previewHost ? null : human.then(() => fetch('/api/visits', { method: 'POST', headers: { Accept: 'application/json' } })).catch(() => null);
 
   // Places too small for the coarse outlines are drawn as dots when someone visits from there.
   const DOTS = { HK: [114.17, 22.32], SG: [103.82, 1.35], MT: [14.44, 35.9], BH: [50.56, 26.07], MO: [113.55, 22.19], LU: [6.13, 49.61], AD: [1.52, 42.51], MC: [7.42, 43.74], LI: [9.55, 47.16], SM: [12.46, 43.94], VA: [12.45, 41.9], MV: [73.5, 4.17], MU: [57.55, -20.2], BB: [-59.6, 13.1], BM: [-64.78, 32.3], GI: [-5.35, 36.14], JE: [-2.13, 49.21], GG: [-2.58, 49.45], IM: [-4.5, 54.2], FO: [-6.9, 62], AW: [-69.97, 12.52], CW: [-68.93, 12.17], SC: [55.45, -4.62], KM: [43.3, -11.7], CV: [-23.6, 15.1], ST: [6.6, 0.3], WS: [-172, -13.8], TO: [-175.2, -21.2], RE: [55.5, -21.1], GP: [-61.5, 16.2], MQ: [-61, 14.6], PF: [-149.5, -17.6], GU: [144.8, 13.4], AG: [-61.8, 17.1], LC: [-61, 13.9], GD: [-61.7, 12.1], KN: [-62.7, 17.3], VC: [-61.2, 13.2], DM: [-61.35, 15.4] };
@@ -883,18 +1013,12 @@
   function hex(c) { c = c.trim().replace('#', ''); if (c.length === 3) c = c.replace(/./g, '$&$&'); const n = parseInt(c, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   const mixRGB = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v * k + b[i] * (1 - k))).join(',')})`;
   function readColors() {
-    const cs = getComputedStyle(root), v = (n) => hex(cs.getPropertyValue(n) || '#888');
-    const ink = v('--ink'), paper = v('--paper-2'), blue = v('--blue'), sun = v('--saffron'), line = v('--line');
-    const dark = root.dataset.theme === 'dark';
-    gl.colors = {
-      ink: mixRGB(ink, ink, 1), inkRaw: ink, paperRaw: paper, blueRaw: blue, sun: mixRGB(sun, sun, 1),
-      land: mixRGB(ink, paper, dark ? 0.16 : 0.1), edge: mixRGB(paper, paper, 1), grid: mixRGB(line, paper, 0.55),
-      oceanIn: mixRGB(blue, paper, dark ? 0.1 : 0.07), oceanOut: mixRGB(blue, paper, dark ? 0.2 : 0.16), rim: mixRGB(blue, paper, 0.35)
-    };
+    gl.colors = { ink:'#fff9df', inkRaw:[255,249,223], paperRaw:[16,36,59], blueRaw:[255,144,62], sun:'#fff6c2',
+      land:'#346084', edge:'#132e4b', grid:'#2c5374', oceanIn:'#214768', oceanOut:'#0e233d', rim:'#78b9db' };
     gl.fills = {};
   }
   function fillFor(n) {
-    const k = Math.round((0.22 + 0.78 * Math.sqrt(n / gl.max)) * 20) / 20;
+    const k = Math.round((0.48 + 0.52 * Math.sqrt(n / gl.max)) * 20) / 20;
     return gl.fills[k] || (gl.fills[k] = mixRGB(gl.colors.blueRaw, gl.colors.paperRaw, k));
   }
 
@@ -1024,6 +1148,29 @@
     // "I am here": Ankara.
     const hp = orth(f, HOME[0] * RAD, Math.sin(HOME[1] * RAD), Math.cos(HOME[1] * RAD));
     if (hp[2] > 0) {
+      if (gl.k < 1.8 && vm.data) {
+        c.save();
+        for (const [i,entry] of vm.data.countries.slice(0,16).entries()) {
+          const loc = gl.byCC[entry.country]?.c;
+          if (!loc || entry.country === 'TR') continue;
+          const [x,y,z] = orth(f,loc.lon*RAD,Math.sin(loc.lat*RAD),Math.cos(loc.lat*RAD));
+          if (z<0.05) continue;
+          const dx = hp[0]-x, dy = hp[1]-y, length = Math.hypot(dx,dy);
+          if (length<10) continue;
+          const midX=x+dx/2+dy*.25, midY=y+dy/2-Math.abs(dx)*.39;
+          c.globalAlpha = Math.min(1,z*4,(1.8-gl.k)*2);
+          c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(midX,midY,hp[0],hp[1]);
+          c.strokeStyle='rgba(255,218,157,.63)'; c.lineWidth=1; c.stroke();
+          c.fillStyle='#fff2c4';
+          c.beginPath(); c.arc(x,y,2.3,0,2*Math.PI); c.fill();
+          if(!reduced.matches) {
+            const u=((now||0)/3100+i*.37)%1, v=1-u;
+            c.beginPath(); c.arc(v*v*x+2*u*v*midX+u*u*hp[0],v*v*y+2*u*v*midY+u*u*hp[1],1.8,0,2*Math.PI); c.fill();
+          }
+        }
+        c.restore();
+      }
+
       const ph = reduced.matches ? 0.4 : ((now || 0) % 2400) / 2400;
       c.beginPath(); c.arc(hp[0], hp[1], 5 + ph * 12, 0, Math.PI * 2);
       c.strokeStyle = C.sun; c.globalAlpha = 1 - ph; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1;
@@ -1055,7 +1202,7 @@
       gl.lam -= gl.vel[0] * dt; gl.phi = Math.max(-80, Math.min(80, gl.phi + gl.vel[1] * dt));
       gl.vel = gl.vel.map((v) => v * Math.pow(0.94, dt / 16)); moving = true;
     } else if (!gl.drag && !vm.selected && !gl.hover && !reduced.matches && now > gl.idleAt) {
-      gl.lam -= dt * 0.005; moving = true;   // slow drift west to east
+      gl.lam -= dt * 0.0017; moving = true;   // slow drift west to east
     }
     if (!reduced.matches && gl.visible) moving = true; // keep the home pulse alive
     paintGlobe(now);
@@ -1098,13 +1245,26 @@
     bindGlobe(canvas);
     renderMap();
     try {
-      const r = await visitReq;
-      if (!r || !r.ok || !(r.headers.get('content-type') || '').includes('json')) return;
-      const d = await r.json(); if (!d.ok) return;
-      vm.data = d; renderMap();
+      if (previewHost) {
+        vm.data = await (await fetch('/assets/visits-20261218.json')).json();
+        const badge = $('[data-snapshot]');
+        badge.hidden = false;
+        badge.textContent = t('studio.preview')+' · '+new Date(2026,11,18).toLocaleDateString(hl);
+        renderMap(); return;
+      }
+      // Direct links to the globe should show totals before the first interaction.
+      const updateVisits = async response => {
+        if (!response?.ok || !(response.headers.get('content-type') || '').includes('json')) return;
+        const data = await response.json();
+        if (!data.ok || (vm.data && data.total < vm.data.total)) return;
+        vm.data = data;
+        renderMap();
+      };
+      visitReq.then(updateVisits).catch(() => {});
+      if (!vm.data) fetch('/api/visits').then(updateVisits).catch(() => {});
       setInterval(async () => {
         if (document.hidden) return;
-        try { const g = await (await fetch('/api/visits')).json(); if (g.ok) { vm.data = g; renderMap(); } } catch (e) { /* keep last */ }
+        try { await updateVisits(await fetch('/api/visits')); } catch (e) { /* keep last */ }
       }, 60000);
     } catch (e) { /* counter not available here, the globe still shows home */ }
   }
@@ -1202,32 +1362,65 @@
     $('[data-map-count]').textContent = n ? `${n.toLocaleString(hl)} ${t(n === 1 ? 'visits.one' : 'visits.many')}` : '';
     $('[data-map-meta]').textContent = n
       ? `${t('map.rank').replace('{n}', i + 1).replace('{t}', list.length)} · ${t('map.share').replace('{p}', Math.max(1, Math.round((n / Math.max(1, d.total)) * 100)))}`
-      : t('map.none');
+      : d ? t('map.none') : '…';
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vm.selected) selectCountry(null); });
+
+  const lookup = $('[data-atlas-query]'), expandCountries = $('[data-all-countries]');
+  lookup.placeholder=t('studio.search');
+  lookup.addEventListener('input',listCountries);
+  lookup.addEventListener('keydown', e => {
+    if(e.key==='Enter') $('[data-visit-top] button')?.click();
+  });
+  expandCountries.addEventListener('click', () => {
+    const open = expandCountries.getAttribute('aria-pressed')==='true';
+    expandCountries.setAttribute('aria-pressed',String(!open));
+    lookup.value=''; listCountries();
+  });
+  function listCountries() {
+    const q = norm(lookup.value.trim()), d=vm.data, list=$('[data-visit-top]');
+    if (!d && !q) {
+      list.innerHTML = '';
+      expandCountries.hidden=true;
+      return;
+    }
+    expandCountries.hidden=!d;
+    const all = expandCountries.getAttribute('aria-pressed')==='true';
+    let rows = (d?.countries || []).slice(0,all ? undefined : 5);
+    if (q) {
+      const codes = new Set([...(d?.countries||[]).map(c=>c.country),...Object.keys(gl.byCC),...Object.keys(DOTS)]);
+      rows = [...codes].filter(cc=>norm(regionName(cc)).includes(q)||norm(cc)===q).map(country=>({country,count:gl.counts[country]||0}));
+    }
+    const before = document.activeElement?.dataset.cc;
+    list.innerHTML = rows.map(({country,count}) =>
+      '<li><button type="button" data-cc="'+esc(country)+'" aria-pressed="'+(country===vm.selected)+'"><b>'+esc(regionName(country))+
+      '</b><span>'+(d ? count.toLocaleString(hl)+' '+t(count===1?'visits.one':'visits.many') : '')+'</span><i style="width:'+(count ? Math.max(2,count/gl.max*100) : 0)+'%"></i></button></li>').join('') ||
+      '<li class="no-results">'+esc(q?t('studio.empty'):'…')+'</li>';
+    if(before) list.querySelector('[data-cc="'+before+'"]')?.focus({preventScroll:true});
+    if(!before && document.activeElement===lookup) list.scrollTop=0;
+  }
+
 
   function renderMap() {
     if (!vm.ready) return;
     const d = vm.data;
-    if (!d) { paintGlobe(performance.now()); return; }
+    if (!d) { listCountries(); paintGlobe(performance.now()); return; }
     gl.max = Math.max(1, ...d.countries.map((c) => c.count));
     gl.counts = Object.fromEntries(d.countries.map((c) => [c.country, c.count]));
     gl.fills = {};
     paintGlobe(performance.now());
-    const max = gl.max;
     $('[data-visit-stats]').hidden = false; $('[data-visit-scale]').hidden = false;
     $('[data-visit-total]').textContent = d.total.toLocaleString(hl);
     $('[data-visit-countries]').textContent = d.countries.length.toLocaleString(hl);
     const you = $('[data-visit-you]');
     if (d.you) { you.textContent = t('visits.you').replace('{c}', regionName(d.you)); you.hidden = false; } else you.hidden = true;
-    $('[data-visit-top]').innerHTML = d.countries.slice(0, 5).map((c) =>
-      `<li><button type="button" data-cc="${esc(c.country)}" aria-pressed="${c.country === vm.selected}"><b>${esc(regionName(c.country))}</b><span>${c.count.toLocaleString(hl)} ${t(c.count === 1 ? 'visits.one' : 'visits.many')}</span><i style="width:${Math.max(6, (c.count / max) * 100)}%"></i></button></li>`).join('');
+    listCountries();
     fillCard();
   }
   $('[data-visit-top]').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-cc]'); if (!b) return;
     selectCountry(b.dataset.cc === vm.selected ? null : b.dataset.cc);
-    $('.map').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+    if (matchMedia('(max-width:880px)').matches) $('.map').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
   });
   $('[data-map-reset]').addEventListener('click', () => selectCountry(null));
   const lazyWhenNear = (el, fn, margin = '600px') => {
@@ -1249,17 +1442,23 @@
   }, { threshold: 0.15 });
   $$('[data-projects], .work__list').forEach((el) => io.observe(el));
 
-  // The first time the path comes into view, it walks from the first step to today.
-  let pathTouched = false;
-  const pathIo = new IntersectionObserver(([en]) => {
-    if (!en.isIntersecting) return;
-    pathIo.disconnect();
-    if (reduced.matches) return;
-    [0, 1, 2].forEach((k, n) => setTimeout(() => { if (!pathTouched) renderStep(k); }, n * 1500));
-  }, { threshold: 0.45 });
-  pathIo.observe($('#path'));
-  $$('.step').forEach((s) => s.addEventListener('pointerdown', () => { pathTouched = true; }));
-  $$('.step').forEach((s) => s.addEventListener('keydown', () => { pathTouched = true; }));
+  const turnPage = delta => renderStep((activeStep + delta + 4) % 4);
+  $$('[data-turn]').forEach(b => b.addEventListener('click', () => turnPage(+b.dataset.turn)));
+  const frame = $('.career-frame');
+  let startX;
+  frame.addEventListener('pointerdown', e => { frame.setPointerCapture(e.pointerId); startX=e.clientX; });
+  frame.addEventListener('pointerup', e => {
+    if (Math.abs(e.clientX-startX)>38) turnPage((root.dir==='rtl' ? 1 : -1)*Math.sign(e.clientX-startX));
+  });
+  frame.addEventListener('pointermove', e => {
+    if (reduced.matches || e.pointerType !== 'mouse') return;
+    const r = frame.getBoundingClientRect();
+    frame.style.setProperty('--pan',((.5-(e.clientX-r.left)/r.width)*3)+'%');
+    frame.style.setProperty('--tilt',((.5-(e.clientY-r.top)/r.height)*3)+'%');
+  });
+  frame.addEventListener('pointerleave', () => { frame.style.removeProperty('--pan'); frame.style.removeProperty('--tilt'); });
+
+
   $$('.fact').forEach((f, i) => f.style.setProperty('--d', i));
 
   /* -------------------------------------------- scroll: bar, nav, header */
@@ -1309,6 +1508,34 @@
   const composer = $('[data-composer]'), composerErr = $('[data-composer-error]');
   const sendBtn = $('[data-composer-send]'), doneBox = $('[data-composer-done]');
   const contactCfg = { api: false, sitekey: null, widget: null };
+
+  const viewBtn = $('[data-preview]'), note = $('.letter');
+  function updateStamp() {
+    const stamp = $('.postage input:checked');
+    const hints = {
+      tr: ['Aklımda birlikte yapabileceğimiz bir proje var…','Her gün tekrarladığımız bir iş var…','Merhaba Burak, sitene şöyle denk geldim…'],
+      en: ['I have a project in mind for us…','There’s a task we repeat every day…','Hi Burak, I found your site through…']
+    };
+    composer.msg.placeholder = hints[lang]?.[$$('.postage input').indexOf(stamp)] || t('reason.'+stamp.value)+'…';
+    if(!reduced.matches && !note.hidden) $('.letter-head div').animate([{opacity:0,transform:'scale(1.8) rotate(-12deg)'},{opacity:1,transform:'rotate(7deg)'}],{duration:380,easing:'ease-out'});
+    $('.letter-head div').replaceChildren(stamp.nextElementSibling.cloneNode(true));
+    $('.letter-head b').textContent = t('subject.'+stamp.value);
+  }
+  function showNote(on) {
+    note.hidden = !on; $('.draft-fields').hidden = on;
+    viewBtn.setAttribute('aria-pressed',String(on));
+    $('span',viewBtn).textContent=t(on?'studio.edit':'studio.preview');
+    $('.letter p').textContent = composer.msg.value.trim() || t('contact.msg')+'…';
+    $('.letter em').textContent = composer.name.value.trim() || t('contact.name');
+  }
+  function countNote() { $('[data-count]').textContent = composer.msg.value.length+' / '+composer.msg.maxLength; }
+  updateStamp(); countNote();
+  viewBtn.addEventListener('click', () => showNote(note.hidden));
+  composer.msg.addEventListener('input',countNote);
+  composer.addEventListener('change', e => { if(e.target.name==='reason') updateStamp(); });
+  composer.addEventListener('reset', () => setTimeout(() => { showNote(false); countNote(); updateStamp(); },0));
+  composer.addEventListener('submit',() => { if(!note.hidden) showNote(false); },true);
+
 
   function composerMode() {
     const api = contactCfg.api;
@@ -1438,11 +1665,13 @@
   const pal = $('[data-palette]'), palIn = $('[data-palette-input]'), palList = $('[data-palette-list]');
   let palItems = [], palSel = 0;
   function commands() {
-    const go = [['#work', 'nav.work'], ['#path', 'nav.path'], ['#projects', 'nav.projects'], ['#now', 'nav.now'], ['#visits', 'nav.visits'], ['#contact', 'nav.contact']]
+    const go = [['#projects', 'nav.projects'], ['#work', 'nav.work'], ['#demo', 'board.title'], ['#path', 'nav.path'], ['#now', 'nav.now'], ['#visits', 'nav.visits'], ['#contact', 'nav.contact']]
       .map(([h, k]) => ({ label: t(k), hint: t('cmd.go'), run: () => goTo(h) }));
     const projects = P.map((p, i) => ({ label: p.title, hint: t('nav.projects'), run: () => openSheet(i) }));
     return [
       ...go,
+      { label: t('post.create'), hint: 'Ankara', run: () => $('.post-open').click() },
+      { label: t('print.try'), hint: 'Çipik', run: () => { openSheet(P.findIndex(p => p.id === 'chip')); $('[data-printer-toggle]').click(); } },
       { label: t('cmd.theme'), hint: 'T', run: () => { toggleTheme(); toast(t('toast.theme')); } },
       { label: t('cmd.lang'), hint: lang.toUpperCase(), run: openLangs },
       { label: t('cmd.copy'), hint: EMAIL, run: copyEmail },

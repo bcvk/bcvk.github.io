@@ -44,82 +44,83 @@
     <span class="brand__mark" aria-hidden="true">b</span><span class="brand__name">burak<b>.pm</b></span>
   </a>
   <nav class="nav" aria-label="Sections" data-i18n-aria="aria.sections">
+    <a href="#projects" data-i18n="nav.projects">Projects</a>
     <a href="#work" data-i18n="nav.work">What I do</a>
     <a href="#path" data-i18n="nav.path">Path</a>
-    <a href="#projects" data-i18n="nav.projects">Projects</a>
     <a href="#now" data-i18n="nav.now">Now</a>
     <a href="#visits" data-i18n="nav.visits">Visitors</a>
     <a href="#contact" data-i18n="nav.contact">Contact</a>
   </nav>
   <div class="tools">
-    <span class="clock" title="Ankara"><span class="clock__icon" aria-hidden="true"></span><span class="clock__time" data-clock>--:--</span><span class="clock__city">Ankara</span></span>
-    <span class="wx" data-wx hidden><span class="wx__icon" data-wx-icon aria-hidden="true"></span><span data-wx-temp></span></span>
     <!--langs-->
     <button class="tool" type="button" data-action="theme" aria-label="Switch theme" data-i18n-aria="aria.theme">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>
       <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z"/></svg>
     </button>
-    <button class="tool tool--k" type="button" data-action="palette" aria-label="Open menu" data-i18n-aria="aria.menu"><kbd data-modkey>Ctrl</kbd><kbd>K</kbd><svg class="i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+    <button class="tool tool--k" type="button" data-action="palette" aria-label="Open menu" data-i18n-aria="aria.menu"><svg class="i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><kbd data-modkey>Ctrl</kbd><kbd>K</kbd><svg class="i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </div>
 </header>
 
 <main id="main">
   <section class="hero" id="top">
-    <div class="hero__text">
-      <div class="hero__head">
-      <div class="hero__who"><img class="hero__face" src="/assets/burak.webp" alt="" width="52" height="52" decoding="async" fetchpriority="low">
-      <h1 class="hero__hello" data-i18n="hero.hello">Hi, I'm Burak Çevik.</h1></div>
-      <p class="hero__title" data-i18n="hero.title" data-split>I get people to the right answer.</p>
+    <div class="skyline" aria-hidden="true"></div>
+    <canvas class="atmosphere" aria-hidden="true"></canvas>
+    <button class="orb" hidden type="button" data-action="theme" aria-label="Switch theme" data-i18n-aria="aria.theme" title="Switch theme" data-i18n-title="aria.theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-moon"><path d="M21 14a9.2 9.2 0 0 1-11-11A9.3 9.3 0 1 0 21 14Z"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i-sun"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+    </button>
+    <div class="intro">
+      <div class="greeting">
+        <img class="hero__face" src="/assets/burak.webp" alt="" width="48" height="48" decoding="async">
+        <span data-i18n="hero.greeting">Hi, I'm</span>
       </div>
-      <div class="hero__side">
-      <p class="hero__lede" data-i18n="hero.lede">I lead multilingual customer support teams and build the automations that keep repetitive work off their plates. Right now I'm an Assistant Project Manager at ModSquad, working remotely from Ankara.</p>
+      <h1 dir="ltr"><span>Burak</span> <span>Çevik</span><span aria-hidden="true">.</span></h1>
+      <p data-i18n="hero.lede"></p>
       <div class="hero__actions">
-        <a class="btn btn--solid" href="#projects" data-ev="cta-work" data-i18n="hero.cta1">See what I've built</a>
-        <a class="btn btn--ghost" href="#contact" data-ev="cta-contact" data-i18n="hero.cta2">Write to me</a>
-      </div>
+        <a class="btn btn--solid" href="#projects" data-ev="cta-work"><span data-i18n="hero.cta1"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
+        <a class="btn btn--ghost" href="#contact" data-ev="cta-contact"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg><span data-i18n="hero.cta2"></span></a>
       </div>
     </div>
+    <div class="flight" hidden>
+      <svg class="route" viewBox="0 0 360 110" fill="none" aria-hidden="true">
+        <defs>
+          <path id="airpath" d="M8 82C77 13 179 115 211 72C245 27 182 7 181 49C180 96 263 92 330 28"/>
+          <mask id="wake"><use href="#airpath" stroke="white" stroke-width="6"/></mask>
+        </defs>
+        <use href="#airpath" mask="url(#wake)" stroke="currentColor" stroke-width="1.75" stroke-dasharray="5 7" stroke-linecap="round"/>
+      </svg>
+      <button class="airmail" type="button" data-post aria-label="Create a postcard" data-i18n-aria="post.create" title="Create a postcard" data-i18n-title="post.create">
+        <svg aria-hidden="true" viewBox="0 0 68 54" stroke-linejoin="round">
+          <path d="M2 14 65 3 26 49l-5-21Z" fill="#ffebcf" stroke="#172c40" stroke-width="2"/>
+          <path d="M21 28 65 3 26 49Z" fill="#bc4824" stroke="#172c40" stroke-width="2"/>
+          <path d="M29 31 65 3 47 48Z" fill="#fe6c34" stroke="#172c40" stroke-width="2"/>
+          <path d="M29 31 26 49l10-11Z" fill="#fff5de" stroke="#172c40" stroke-width="2"/>
+        </svg>
+      </button>
+    </div>
+    <button type="button" class="post-open" data-post hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="21" height="16" rx="2"/><path d="M13 7v10M5 11h5M5 14h3m8-6h3v3h-3z"/></svg>
+      <span data-i18n="post.create">Create a postcard</span>
+    </button>
+    <div class="local-time" dir="ltr">
+    <span class="clock" title="Ankara"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span class="clock__city">Ankara</span><span class="clock__time" data-clock>--:--</span></span>
+    <span class="wx" data-wx hidden><span class="wx__icon" data-wx-icon aria-hidden="true"></span><span data-wx-temp></span></span>
+    </div>
+  </section>
 
-    <figure class="board" aria-labelledby="board-title">
-      <div class="board__head">
-        <div class="board__intro">
-          <p class="board__title" id="board-title"><span class="live" aria-hidden="true"></span><span data-i18n="board.title">Live queue demo</span></p>
-          <p class="board__hint" data-i18n="board.hint">Messages arrive in more than twenty languages over chat, mail and social. Each one is routed by topic and the team works through them in order. Tap one to help. Everything here is simulated, not real data.</p>
-        </div>
-        <div class="board__controls">
-          <span class="seg__label" data-i18n="traffic.label">Traffic</span>
-          <div class="seg" role="group" aria-label="Traffic" data-i18n-aria="aria.traffic">
-            <button type="button" data-traffic="calm" aria-pressed="false" data-i18n="traffic.calm">Calm</button>
-            <button type="button" data-traffic="normal" aria-pressed="true" data-i18n="traffic.normal">Normal</button>
-            <button type="button" data-traffic="busy" aria-pressed="false" data-i18n="traffic.busy">Peak</button>
-          </div>
-          <button class="board__pause" type="button" data-action="queue-pause" aria-pressed="false"><span data-i18n="board.pause">Pause</span></button>
-        </div>
+  <section class="section projects" id="projects" aria-labelledby="projects-title">
+    <div class="projects__head">
+      <h2 class="section__title" id="projects-title" data-i18n="projects.title">Things I've built</h2>
+      <div class="filters" role="group" aria-label="Filter projects" data-i18n-aria="aria.filter">
+        <button type="button" class="chip" aria-pressed="true" data-filter="all" data-i18n="filter.all">All</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="auto" data-i18n="filter.auto">Automation</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="ai" data-i18n="filter.ai">AI</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="product" data-i18n="filter.product">Product</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="hw" data-i18n="filter.hw">Hardware</button>
       </div>
-      <div class="board__main">
-      <div class="board__stage">
-        <canvas class="board__canvas" aria-hidden="true"></canvas>
-        <div class="tip" data-tip hidden></div>
-      </div>
-      <div class="board__side">
-        <dl class="kpis">
-          <div><dt data-i18n="kpi.you">Resolved by you</dt><dd><b data-stat="you" class="kpi--you">0</b></dd></div>
-          <div><dt data-i18n="kpi.team">Resolved by the team</dt><dd><b data-stat="team">0</b></dd></div>
-          <div><dt data-i18n="kpi.frt">Average wait</dt><dd><b data-stat="frt">0</b> <small data-i18n="unit.min">min</small></dd></div>
-          <div><dt data-i18n="kpi.sla">Within SLA</dt><dd><b data-stat="sla">100</b><small>%</small></dd></div>
-          <div><dt data-i18n="kpi.csat">Satisfaction</dt><dd><b data-stat="csat">5.0</b><small>/5</small></dd></div>
-          <div><dt data-i18n="kpi.waiting">Waiting now</dt><dd><b data-stat="waiting">0</b></dd></div>
-        </dl>
-        <div class="trend" aria-hidden="true"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path class="trend__area" data-trend-area d=""/><path class="trend__line" data-trend d=""/><path class="trend__goal" d="M0 9.5H200"/></svg></div>
-        <div class="mix">
-          <p class="mix__label"><span data-i18n="mix.title">Language mix</span> <span class="mix__count"><b data-stat="langs">0</b> <span data-i18n="mix.langs">languages so far</span></span></p>
-          <div class="mix__bar" data-mix aria-hidden="true"></div>
-          <ul class="mix__legend" data-mix-legend></ul>
-        </div>
-        <p class="board__note"><span class="legend"><i class="pr pr--1"></i><span data-i18n="legend.p1">Urgent</span></span><span class="legend"><i class="pr pr--2"></i><span data-i18n="legend.p2">High</span></span><span class="legend"><i class="pr pr--3"></i><span data-i18n="legend.p3">Normal</span></span><span class="board__scale" data-i18n="board.scale">Simulation: one second equals one minute.</span></p>
-      </div>
-      </div>
-    </figure>
+    </div>
+    <div class="bento" data-projects></div>
+    <!--appcard-->
   </section>
   <section class="section work" id="work" aria-labelledby="work-title">
     <h2 class="section__title" id="work-title" data-i18n="work.title">What I do</h2>
@@ -176,6 +177,58 @@
     </div>
   </section>
 
+  <div class="section simulation" id="demo">
+    <h2 class="section__title" id="board-title" data-i18n="board.title">Support simulation</h2>
+    <p class="section__lede" data-i18n="board.hint">Route sample requests.</p>
+    <figure class="board" aria-labelledby="board-title">
+      <div class="board__head">
+        <div class="desk-switch">
+          <button type="button" data-mode="desk" aria-pressed="true"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5"/></svg><span data-i18n="studio.inbox">inbox</span></button>
+          <button type="button" data-mode="flow" aria-pressed="false"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-i18n="studio.flow">flow</span><i class="live"></i></button>
+        </div>
+        <div class="board__controls">
+          <span class="seg__label" data-i18n="traffic.label">Traffic</span>
+          <div class="seg" role="group" aria-label="Traffic" data-i18n-aria="aria.traffic">
+            <button type="button" data-traffic="calm" aria-pressed="false" data-i18n="traffic.calm">Calm</button>
+            <button type="button" data-traffic="normal" aria-pressed="true" data-i18n="traffic.normal">Normal</button>
+            <button type="button" data-traffic="busy" aria-pressed="false" data-i18n="traffic.busy">Peak</button>
+          </div>
+          <button class="board__pause" type="button" data-action="queue-pause" aria-pressed="false"><span data-i18n="board.pause">Pause</span></button>
+        </div>
+      </div>
+      <dl class="kpis">
+          <div><dt data-i18n="kpi.you">Resolved by you</dt><dd><b data-stat="you" class="kpi--you">0</b></dd></div>
+          <div><dt data-i18n="kpi.team">Resolved by the team</dt><dd><b data-stat="team">0</b></dd></div>
+          <div><dt data-i18n="kpi.frt">Average wait</dt><dd><b data-stat="frt">0</b> <small data-i18n="unit.min">min</small></dd></div>
+          <div><dt data-i18n="kpi.sla">Within SLA</dt><dd><b data-stat="sla">100</b><small>%</small></dd><div class="trend" aria-hidden="true"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path class="trend__area" data-trend-area d=""/><path class="trend__line" data-trend d=""/><path class="trend__goal" d="M0 9.5H200"/></svg></div></div>
+          <div><dt data-i18n="kpi.csat">Satisfaction</dt><dd><b data-stat="csat">5.0</b><small>/5</small></dd></div>
+          <div><dt data-i18n="kpi.waiting">Waiting now</dt><dd><b data-stat="waiting">0</b></dd></div>
+        </dl>
+      <div class="board__main">
+      <div class="desk">
+        <div class="tickets" role="group" aria-label="Inbox" data-i18n-aria="studio.inbox"></div>
+        <div class="request">
+          <div class="ticket-body"></div>
+          <div class="routing"><strong data-i18n="studio.route">Which team?</strong><span role="status" class="verdict"></span></div>
+          <div class="lanes"><button type="button" data-lane="0"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span></span></button><button type="button" data-lane="1"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 10h20M6 15h4"/></svg><span></span></button><button type="button" data-lane="2"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v4m8-4v4M8 17v4m8-4v4M3 8h4m-4 8h4M17 8h4m-4 8h4M7 7h10v10H7zM11 11h2v2h-2z"/></svg><span></span></button><button type="button" data-lane="3"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a9 9 0 1 1 5 4l-6 1zM8 12h.1m4 0h.1m4 0h.1"/></svg><span></span></button></div>
+        </div>
+      </div>
+      <div class="board__stage">
+        <canvas class="board__canvas" aria-hidden="true"></canvas>
+        <div class="tip" data-tip hidden></div>
+      </div>
+      <div class="board__side">
+        <div class="mix">
+          <p class="mix__label"><span data-i18n="mix.title">Language mix</span> <span class="mix__count"><b data-stat="langs">0</b> <span data-i18n="mix.langs">languages so far</span></span></p>
+          <div class="mix__bar" data-mix aria-hidden="true"></div>
+          <ul class="mix__legend" data-mix-legend></ul>
+        </div>
+        <p class="board__note"><span class="legend"><i class="pr pr--1"></i><span data-i18n="legend.p1">Urgent</span></span><span class="legend"><i class="pr pr--2"></i><span data-i18n="legend.p2">High</span></span><span class="legend"><i class="pr pr--3"></i><span data-i18n="legend.p3">Normal</span></span><span class="board__scale" data-i18n="board.scale">Simulation: one second equals one minute.</span></p>
+      </div>
+      </div>
+    </figure>
+  </div>
+
   <section class="section path" id="path" aria-labelledby="path-title">
     <h2 class="section__title" id="path-title" data-i18n="path.title">Path</h2>
     <p class="section__lede" data-i18n="path.lede">Five years at one company, one step at a time. Pick a step to read about it.</p>
@@ -186,61 +239,21 @@
       <button class="step step--next" role="tab" type="button" aria-selected="false" data-step="3"><span class="step__n">4</span><span class="step__role" data-i18n="path.s4.role">Outside work</span></button>
       <span class="path__rail" aria-hidden="true"><span></span></span>
     </div>
-    <div class="path__panel" role="tabpanel" aria-live="polite">
+    <div class="path__panel" data-scene="2" role="tabpanel" aria-live="polite">
       <div class="path__copy">
         <p class="path__when" data-path-when></p>
+        <h3 class="career-role" data-i18n="path.s3.role">Assistant Project Manager</h3>
         <p class="path__text" data-path-text></p>
       </div>
-      <figure class="path__art" aria-hidden="true">
-        <svg class="scene" data-scene="0" viewBox="0 0 360 200">
-          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
-          <g class="s-msg s-msg--in" style="--i:0"><circle cx="34" cy="44" r="12"/><rect x="54" y="30" width="150" height="30" rx="12"/><path d="M68 45h100"/></g>
-          <g class="s-msg s-msg--out" style="--i:1"><rect x="150" y="78" width="168" height="30" rx="12"/><path d="M166 93h120"/><circle cx="330" cy="92" r="12"/></g>
-          <g class="s-msg s-msg--in" style="--i:2"><circle cx="34" cy="140" r="12"/><rect x="54" y="126" width="104" height="30" rx="12"/><path class="s-heart" d="M104 136c-3-4-10-2-10 3 0 5 10 10 10 10s10-5 10-10c0-5-7-7-10-3z"/></g>
-          <g class="s-typing"><rect x="270" y="132" width="56" height="26" rx="12"/><circle style="--i:0" cx="286" cy="145" r="3"/><circle style="--i:1" cx="298" cy="145" r="3"/><circle style="--i:2" cx="310" cy="145" r="3"/></g>
-        </svg>
-        <svg class="scene" data-scene="1" viewBox="0 0 360 200">
-          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
-          <g class="s-tk"><rect style="--i:0" x="24" y="40" width="46" height="22" rx="6"/><rect style="--i:1" x="24" y="88" width="46" height="22" rx="6"/><rect style="--i:2" x="24" y="136" width="46" height="22" rx="6"/></g>
-          <path class="s-link" d="M80 51c60 0 80 0 150 0M80 99c60 0 80 0 150 0M80 147c60 0 80 0 150 0"/>
-          <g class="s-agent" style="--i:0"><circle cx="262" cy="51" r="20"/><circle class="s-head" cx="262" cy="46" r="6"/><path class="s-body" d="M251 62c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="51" r="11"/><path d="M295 51l4 4 7-8"/></g></g>
-          <g class="s-agent" style="--i:1"><circle cx="262" cy="99" r="20"/><circle class="s-head" cx="262" cy="94" r="6"/><path class="s-body" d="M251 110c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="99" r="11"/><path d="M295 99l4 4 7-8"/></g></g>
-          <g class="s-agent" style="--i:2"><circle cx="262" cy="147" r="20"/><circle class="s-head" cx="262" cy="142" r="6"/><path class="s-body" d="M251 158c2-6 6-8 11-8s9 2 11 8"/><g class="s-ok"><circle cx="300" cy="147" r="11"/><path d="M295 147l4 4 7-8"/></g></g>
-        </svg>
-        <svg class="scene" data-scene="2" viewBox="0 0 360 200">
-          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
-          <g class="s-kpi" style="--i:0"><rect x="24" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="36" y="38" width="46" height="8" rx="4"/><rect class="s-k2" x="36" y="52" width="70" height="6" rx="3"/></g>
-          <g class="s-kpi" style="--i:1"><rect x="132" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="144" y="38" width="38" height="8" rx="4"/><rect class="s-k2" x="144" y="52" width="60" height="6" rx="3"/></g>
-          <g class="s-kpi" style="--i:2"><rect x="240" y="24" width="96" height="44" rx="10"/><rect class="s-k" x="252" y="38" width="52" height="8" rx="4"/><rect class="s-k2" x="252" y="52" width="66" height="6" rx="3"/></g>
-          <path class="s-grid" d="M24 100h312M24 130h312M24 160h312"/>
-          <path class="s-line" pathLength="1" d="M28 164C60 158 74 150 96 146s40 4 64-10 40-22 66-24 46-6 64-26 24-14 42-18"/>
-          <circle class="s-dot" cx="332" cy="68" r="6"/>
-        </svg>
-        <svg class="scene" data-scene="3" viewBox="0 0 360 200">
-          <rect class="s-panel" x="6" y="6" width="348" height="188" rx="18"/>
-          <g class="s-globe"><circle cx="118" cy="104" r="64"/><path d="M54 104h128M118 40c-26 30-26 98 0 128M118 40c26 30 26 98 0 128M66 72h104M66 136h104"/></g>
-          <path class="s-route" pathLength="1" d="M70 122C110 30 190 30 238 96"/>
-          <g class="s-ship"><rect x="-14" y="-8" width="28" height="12" rx="2"/><path d="M-18 4h36l-6 7h-24z"/></g>
-          <g class="s-doc"><rect x="238" y="72" width="88" height="104" rx="10"/><path d="M252 96h60M252 114h48M252 132h56M252 150h36"/><g class="s-ok"><circle cx="318" cy="166" r="14"/><path d="M311 166l5 5 9-10"/></g></g>
-        </svg>
+      <figure class="career-frame" aria-hidden="true">
+        <img loading="lazy" src="/assets/career.webp" width="1536" height="1024" alt="">
       </figure>
-    </div>
-  </section>
-
-  <section class="section projects" id="projects" aria-labelledby="projects-title">
-    <div class="projects__head">
-      <h2 class="section__title" id="projects-title" data-i18n="projects.title">Things I've built</h2>
-      <div class="filters" role="group" aria-label="Filter projects" data-i18n-aria="aria.filter">
-        <button type="button" class="chip" aria-pressed="true" data-filter="all" data-i18n="filter.all">All</button>
-        <button type="button" class="chip" aria-pressed="false" data-filter="auto" data-i18n="filter.auto">Automation</button>
-        <button type="button" class="chip" aria-pressed="false" data-filter="ai" data-i18n="filter.ai">AI</button>
-        <button type="button" class="chip" aria-pressed="false" data-filter="product" data-i18n="filter.product">Product</button>
-        <button type="button" class="chip" aria-pressed="false" data-filter="hw" data-i18n="filter.hw">Hardware</button>
+      <div class="career-nav">
+        <button type="button" data-turn="-1" aria-label="Previous" data-i18n-aria="studio.prev"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+        <span dir="ltr"><b>03</b> / 04</span>
+        <button type="button" data-turn="1" aria-label="Next" data-i18n-aria="studio.next"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
       </div>
     </div>
-    <p class="section__lede" data-i18n="projects.lede">A few things I've built, at work and in my own time. Open any of them for the details.</p>
-    <div class="bento" data-projects></div>
-    <!--appcard-->
   </section>
 
   <section class="section now" id="now" aria-labelledby="now-title">
@@ -305,12 +318,9 @@
         <h2 class="section__title" id="visits-title" data-i18n="visits.title">Who drops by</h2>
         <p class="section__lede" data-i18n="visits.lede">Every visit lights up a country on the map. Only the country is counted, never an address or a name.</p>
       </div>
-      <div class="visits__stats" data-visit-stats hidden>
-        <p class="visits__total"><b data-visit-total>0</b> <span data-i18n="visits.total">visits from</span> <b data-visit-countries>0</b> <span data-i18n="visits.countries">countries</span></p>
-        <p class="visits__you" data-visit-you hidden></p>
-      </div>
+
     </div>
-    <div class="map">
+    <div class="atlas"><div class="map">
       <div class="map__globe" data-map><canvas data-globe tabindex="0" role="img" aria-label="Globe of visitor countries. Use the arrow keys to turn it and plus or minus to zoom." data-i18n-aria="map.globe"></canvas></div>
       <div class="map__zoom" role="group">
         <button type="button" data-zoom="1" aria-label="Zoom in" data-i18n-aria="map.zin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -326,7 +336,15 @@
       <p class="map__hint" data-i18n="map.hint">Tap a country to zoom in and see its visits</p>
       <div class="map__scale" data-visit-scale hidden><span data-i18n="visits.fewer">fewer</span><i></i><span data-i18n="visits.more">more</span></div>
     </div>
-    <ol class="visits__top" data-visit-top></ol>
+    <div class="atlas-data">
+      <div class="visits__stats" data-visit-stats hidden>
+        <p class="visits__total"><b data-visit-total>0</b> <span data-i18n="visits.total">visits from</span> <b data-visit-countries>0</b> <span data-i18n="visits.countries">countries</span></p>
+        <p class="visits__you" data-visit-you hidden></p>
+      </div>
+      <div class="atlas-search"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" data-atlas-query aria-label="Search" data-i18n-aria="studio.search" autocomplete="off"></div>
+      <ol class="visits__top" data-visit-top></ol>
+      <div class="atlas-foot"><button type="button" data-all-countries aria-pressed="false"><span data-i18n="studio.all">all</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><small data-snapshot hidden></small></div>
+    </div></div>
   </section>
 
   <section class="section faq" id="faq" aria-labelledby="faq-title">
@@ -349,24 +367,30 @@
         <a class="link" data-ev="github" href="https://github.com/bcvk" rel="me noopener" target="_blank">GitHub</a>
         <button class="link" type="button" data-action="vcard" data-i18n="contact.vcard">Add me to contacts</button>
       </div>
+      <svg class="post-flight" viewBox="0 0 400 150" aria-hidden="true">
+        <path d="M4 93C99 164 214 30 136 36S144 223 303 57" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <g><path fill="#e4582a" d="M266 40L382 9l-72 77-5-34Z"/><path fill="#ffaf62" d="M305 52l77-43-63 50-9 27Z"/><path fill="#f06e36" d="M319 59l63-50-35 74Z"/></g>
+      </svg>
     </div>
     <form class="composer" data-composer novalidate>
       <fieldset class="composer__reasons">
         <legend data-i18n="contact.reason">What's it about?</legend>
-        <label class="chip"><input type="radio" name="reason" value="collab" checked><span data-i18n="reason.collab">Working together</span></label>
-        <label class="chip"><input type="radio" name="reason" value="automation"><span data-i18n="reason.automation">An automation idea</span></label>
-        <label class="chip"><input type="radio" name="reason" value="hello"><span data-i18n="reason.hello">Just saying hi</span></label>
+        <label class="postage"><input type="radio" name="reason" value="collab" checked><svg class="stamp" aria-hidden="true" viewBox="0 0 140 94"><path fill="#e96234" d="M0 0h140v94H0z"/><circle fill="#ffcf7d" cx="70" cy="46" r="34"/><path fill="#173651" d="M0 85V55l17-11 11 9 12-4 30 12 32-9 21 5 17-10v47H0Z"/><path fill="#fff2cf" d="M0 81v-6h20q29-1 48-37l6-1q20 36 49 38h17v6H0Z"/><path stroke="#173651" stroke-width="3" d="M32 39v50m76-50v50M0 77h140"/><path fill="none" stroke="#173651" stroke-width="2" d="M0 60Q17 55 32 40Q70 88 108 40Q120 56 140 60"/><path fill="#83b4c6" d="M0 84h140v10H0z"/></svg><span data-i18n="reason.collab">Working together</span></label>
+        <label class="postage"><input type="radio" name="reason" value="automation"><svg class="stamp" aria-hidden="true" viewBox="0 0 140 94"><path fill="#17676a" d="M0 0h140v94H0z"/><g fill="none" stroke="#ffe8b8" stroke-width="2"><path d="M0 25h25l12 12h65l15-15h23M0 48h140M0 70h25l12-12h68l13 13h22"/><circle cx="70" cy="47" r="34"/></g><path fill="#ffad5c" d="M70 15l9 21 23 11-23 9-9 23-10-23-22-9 22-11z"/><circle cx="70" cy="47" r="8" fill="#ffefd3"/></svg><span data-i18n="reason.automation">An automation idea</span></label>
+        <label class="postage"><input type="radio" name="reason" value="hello"><svg class="stamp" aria-hidden="true" viewBox="0 0 140 94"><path fill="#81b0d5" d="M0 0h140v94H0z"/><circle cx="98" cy="36" r="23" fill="#f75c28"/><path fill="#22496f" d="M0 78Q40 57 79 72T140 58V94H0Z"/><path fill="#173651" d="M18 39l91-15-53 52-7-24z"/><path fill="#fff0cd" d="M16 36l95-15-66 27zm42 16 53-31-28 47z"/></svg><span data-i18n="reason.hello">Just saying hi</span></label>
       </fieldset>
-      <div class="composer__row">
+      <div class="draft-fields"><div class="composer__row">
         <label class="field"><span data-i18n="contact.name">Your name</span><input name="name" autocomplete="name" maxlength="120" required></label>
         <label class="field" data-api-only hidden><span data-i18n="contact.email">Your email</span><input name="email" type="email" autocomplete="email" maxlength="254" inputmode="email"></label>
       </div>
-      <label class="field"><span data-i18n="contact.msg">Message</span><textarea name="msg" rows="4" maxlength="4000" required></textarea></label>
+      <label class="field"><span data-i18n="contact.msg">Message</span><textarea name="msg" rows="4" maxlength="4000" required></textarea><small data-count dir="ltr">0 / 4000</small></label></div>
+      <article class="letter" hidden><div class="letter-head"><b></b><div></div></div><p></p><em></em></article>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div class="composer__captcha" data-turnstile hidden></div>
       <p class="composer__error" data-composer-error hidden></p>
       <p class="composer__privacy" data-api-only hidden><span data-i18n="contact.privacy">Your message is used only to reply to you.</span> <a href="/privacy" data-i18n="contact.privacyLink">Privacy</a></p>
-      <button class="btn btn--solid" type="submit" data-composer-send data-ev="contact-send"><span data-i18n="contact.send">Open in my mail app</span></button>
+      <div class="mail-actions"><button type="button" class="btn btn--ghost" data-preview aria-pressed="false"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span data-i18n="studio.preview">preview</span></button>
+      <button class="btn btn--solid" type="submit" data-composer-send data-ev="contact-send"><span data-i18n="contact.send">Open in my mail app</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l18-6-6 18-4-8zM11 13 21 3"/></svg></button></div>
     </form>
     <div class="composer composer--done" data-composer-done hidden tabindex="-1">
       <h3 class="done-title"><svg class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="contact.done">Message received.</span></h3>
@@ -398,6 +422,30 @@
   <div class="sheet__inner">
     <button class="sheet__close" type="button" data-close aria-label="Close" data-i18n-aria="aria.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="sheet__glyph" data-sheet-glyph aria-hidden="true"></div>
+    <div class="print-demo">
+      <button class="btn btn--solid" type="button" data-printer-toggle aria-expanded="false" aria-controls="sticker-lab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM6 11.5h1"/></svg>
+        <span data-i18n="print.try">Try Çipik</span>
+      </button>
+      <div id="sticker-lab" hidden>
+        <div class="machine">
+          <div class="printer" aria-hidden="true">
+            <div class="screen"><i></i><b></b><i></i></div>
+            <div class="output-slot"></div>
+            <div class="feed"><canvas width="720" height="536" class="ticket"></canvas></div>
+          </div>
+        </div>
+        <div class="print-settings">
+          <strong data-i18n="print.sim">Sticker simulator</strong>
+          <div class="motifs" role="group" aria-label="Design" data-i18n-aria="print.design"></div>
+          <input type="text" maxlength="16" autocomplete="off" dir="auto" aria-label="Your name" data-i18n-aria="print.name">
+          <div class="print-controls">
+            <button type="button" class="btn btn--solid" data-run data-i18n="print.run">Print</button>
+            <button type="button" class="btn btn--ghost" data-download disabled data-i18n="post.save">Download</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <h3 id="sheet-title" data-sheet-title></h3>
     <p class="sheet__lede" data-sheet-lede></p>
     <div class="sheet__case">
@@ -411,6 +459,7 @@
     <ul class="tags" data-sheet-tags></ul>
     <div class="sheet__actions">
       <a class="btn btn--solid" data-sheet-page href="/projects"></a>
+      <a class="btn btn--ghost" data-sheet-demo hidden href="#demo" data-i18n="board.title">Support simulator</a>
       <a class="btn btn--ghost" data-sheet-link hidden target="_blank" rel="noopener"></a>
       <button class="btn btn--ghost" type="button" data-sheet-copy><span data-i18n="sheet.copy">Copy link</span></button>
     </div>
@@ -448,6 +497,30 @@
   </div>
 </dialog>
 
+<dialog class="stationery" aria-labelledby="post-heading">
+  <div class="atelier">
+    <div class="post-head">
+      <h2 id="post-heading" data-i18n="post.create">Create a postcard</h2>
+      <button class="sheet__close" type="button" aria-label="Close" data-i18n-aria="aria.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="print-bed">
+      <canvas class="souvenir" width="1800" height="1080" role="img" aria-label="Ankara"></canvas>
+    </div>
+    <label class="inscription"><span data-i18n="post.note">Your note</span><input type="text" maxlength="60" dir="auto" autocomplete="off" spellcheck="false"></label>
+    <div class="post-tools">
+      <button type="button" class="btn btn--ghost" data-flip>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 14a9.2 9.2 0 0 1-11-11A9.3 9.3 0 1 0 21 14Z"/></svg>
+        <span data-i18n="post.night">Night</span>
+      </button>
+      <button type="button" class="btn btn--solid" data-save disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>
+        <span data-i18n="post.save">Download</span>
+      </button>
+    </div>
+    <p role="status" data-post-error hidden></p>
+  </div>
+</dialog>
+
 <dialog class="palette" data-palette aria-label="Command menu" data-i18n-aria="aria.palette">
   <div class="palette__inner">
     <input class="palette__input" type="text" data-palette-input autocomplete="off" spellcheck="false" aria-label="Search commands" data-i18n-aria="aria.cmdSearch">
@@ -462,5 +535,7 @@
 <!--data-->
 <script src="/common.js?v=1" defer></script>
 <script src="/app.js?v=1" defer></script>
+<script src="/sky.js?v=1" defer></script>
+<script src="/printer.js?v=1" defer></script>
 </body>
 </html>
