@@ -112,11 +112,14 @@ const stamp = (html) => html.replace(/(["'])\/([a-z0-9]+\.(?:js|css))\?v=[^"']*\
 
 // Only anonymous portfolio pages get Early Hints. Reuse their exact release URLs
 // so the preload and the render-blocking request share a single download.
-const hints = ['boot.js', 'styles.css', 'ankara.css'].map(file =>
+const preload = files => files.map(file =>
   `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
 ).join(', ');
+const sharedHints = preload(['boot.js', 'styles.css', 'ankara.css']);
+const homeHints = sharedHints + ', ' + preload(['motion.css', 'studio.css']);
+const homeRoutes = new Set(LANGS.map(({ code }) => homePath(code)));
 const headerRules = publicRoutes.map(route =>
-  `${route}\n  Cache-Control: public, max-age=0, must-revalidate\n  Link: ${hints}\n`
+  `${route}\n  Cache-Control: public, max-age=0, must-revalidate\n  Link: ${homeRoutes.has(route) ? homeHints : sharedHints}\n`
 );
 fs.appendFileSync(path.join(OUT, '_headers'), '\n' + headerRules.join('\n'));
 

@@ -76,9 +76,9 @@
     document.head.appendChild(art);
     fonts.push('newsreader-latin-standard-normal', 'schibsted-grotesk-latin-wght-normal', 'bricolage-grotesque-latin-standard-normal');
   }
-  // Turkish and Polish letters live in the latin-ext font files, so fetch them early.
+  // Keep less common extended characters available via the CSS fallback.
   if (lang === 'tr' || lang === 'pl') {
-    fonts.push('bricolage-grotesque-latin-ext-standard-normal', 'schibsted-grotesk-latin-ext-wght-normal');
+    fonts.push('bricolage-grotesque-tr-pl', 'schibsted-grotesk-tr-pl');
   }
   fonts.forEach(function (f) {
     var l = document.createElement('link');

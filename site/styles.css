@@ -14,7 +14,7 @@
   font-style: normal; font-display: swap;
   font-weight: 200 800; font-stretch: 75% 100%;
   src: url(/assets/fonts/bricolage-grotesque-latin-ext-standard-normal.woff2) format("woff2-variations");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  unicode-range: U+0100-0103,U+0108-0117,U+011A-011D,U+0120-012F,U+0132-0140,U+0145-0151,U+0154-0159,U+015C-015D,U+0160-0178,U+017D-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
   font-family: "Schibsted";
@@ -26,7 +26,21 @@
   font-family: "Schibsted";
   font-style: normal; font-display: swap; font-weight: 400 900;
   src: url(/assets/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2) format("woff2-variations");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  unicode-range: U+0100-0103,U+0108-0117,U+011A-011D,U+0120-012F,U+0132-0140,U+0145-0151,U+0154-0159,U+015C-015D,U+0160-0178,U+017D-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* Small subsets take precedence over the matching ranges in latin-ext. */
+@font-face {
+  font-family: "Bricolage"; font-style: normal; font-display: swap;
+  font-weight: 200 800; font-stretch: 75% 100%;
+  src: url(/assets/fonts/bricolage-grotesque-tr-pl.woff2) format("woff2");
+  unicode-range: U+0104-0107,U+0118-0119,U+011E-011F,U+0130,U+0141-0144,U+015A-015B,U+015E-015F,U+0179-017C;
+}
+@font-face {
+  font-family: "Schibsted"; font-style: normal; font-display: swap;
+  font-weight: 400 900;
+  src: url(/assets/fonts/schibsted-grotesk-tr-pl.woff2) format("woff2");
+  unicode-range: U+0104-0107,U+0118-0119,U+011E-011F,U+0130,U+0141-0144,U+015A-015B,U+015E-015F,U+0179-017C;
 }
 
 :root {
