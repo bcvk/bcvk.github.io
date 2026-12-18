@@ -1013,13 +1013,22 @@
   function hex(c) { c = c.trim().replace('#', ''); if (c.length === 3) c = c.replace(/./g, '$&$&'); const n = parseInt(c, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   const mixRGB = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v * k + b[i] * (1 - k))).join(',')})`;
   function readColors() {
-    gl.colors = { ink:'#fff9df', inkRaw:[255,249,223], paperRaw:[16,36,59], blueRaw:[255,144,62], sun:'#fff6c2',
-      land:'#346084', edge:'#132e4b', grid:'#2c5374', oceanIn:'#214768', oceanOut:'#0e233d', rim:'#78b9db' };
+    const style = getComputedStyle(gl.canvas);
+    const dark = root.dataset.theme === 'dark';
+    gl.colors = dark ? {
+      ink:'#fff9df', halo:'#10243b', sun:'#fff6c2', route:'rgba(255,218,157,.63)', dot:'#fff2c4',
+      land:'#346084', edge:'#132e4b', grid:'#2c5374', oceanIn:'#214768', oceanOut:'#0e233d', rim:'#78b9db'
+    } : {
+      ink:'#10243b', halo:'#fffdf7', sun:'#a53510', route:'rgba(35,77,109,.65)', dot:'#153e62',
+      land:'#fff5df', edge:'#7998ae', grid:'#87b3cd', oceanIn:'#d4edf8', oceanOut:'#91c2e1', rim:'#679ab9'
+    };
+    gl.colors.low = hex(style.getPropertyValue('--atlas-low'));
+    gl.colors.high = hex(style.getPropertyValue('--atlas-high'));
     gl.fills = {};
   }
   function fillFor(n) {
-    const k = Math.round((0.48 + 0.52 * Math.sqrt(n / gl.max)) * 20) / 20;
-    return gl.fills[k] || (gl.fills[k] = mixRGB(gl.colors.blueRaw, gl.colors.paperRaw, k));
+    const k = Math.round(Math.sqrt(n / gl.max) * 40) / 40;
+    return gl.fills[k] || (gl.fills[k] = mixRGB(gl.colors.high, gl.colors.low, k));
   }
 
   // Each ring keeps its points in radians with the latitude's sine and cosine worked out once.
@@ -1160,8 +1169,8 @@
           const midX=x+dx/2+dy*.25, midY=y+dy/2-Math.abs(dx)*.39;
           c.globalAlpha = Math.min(1,z*4,(1.8-gl.k)*2);
           c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(midX,midY,hp[0],hp[1]);
-          c.strokeStyle='rgba(255,218,157,.63)'; c.lineWidth=1; c.stroke();
-          c.fillStyle='#fff2c4';
+          c.strokeStyle=C.route; c.lineWidth=1; c.stroke();
+          c.fillStyle=C.dot;
           c.beginPath(); c.arc(x,y,2.3,0,2*Math.PI); c.fill();
           if(!reduced.matches) {
             const u=((now||0)/3100+i*.37)%1, v=1-u;
@@ -1175,8 +1184,9 @@
       c.beginPath(); c.arc(hp[0], hp[1], 5 + ph * 12, 0, Math.PI * 2);
       c.strokeStyle = C.sun; c.globalAlpha = 1 - ph; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1;
       c.beginPath(); c.arc(hp[0], hp[1], 4.5, 0, Math.PI * 2); c.fillStyle = C.sun; c.fill();
+      if (root.dataset.theme === 'light') { c.strokeStyle=C.halo; c.lineWidth=1.5; c.stroke(); }
       c.font = `650 13px ${getComputedStyle(gl.canvas).fontFamily}`;
-      c.lineWidth = 4; c.strokeStyle = mixRGB(C.paperRaw, C.paperRaw, 1); c.fillStyle = C.ink;
+      c.lineWidth = 4; c.strokeStyle = C.halo; c.fillStyle = C.ink;
       const label = t('visits.home');
       c.direction = 'ltr'; c.textAlign = 'left';
       c.strokeText(label, hp[0] + 10, hp[1] - 6); c.fillText(label, hp[0] + 10, hp[1] - 6);
@@ -1195,7 +1205,8 @@
     const dt = Math.min(64, now - (gl.last || now)); gl.last = now;
     let moving = false;
     if (gl.tween) {
-      const tw = gl.tween, x = Math.min(1, (now - tw.t0) / tw.dur), e = easeOut3(x);
+      // A frame timestamp can precede a click dispatched in that same frame.
+      const tw = gl.tween, x = reduced.matches ? 1 : Math.max(0, Math.min(1, (now - tw.t0) / tw.dur)), e = easeOut3(x);
       gl.lam = tw.from[0] + tw.dl * e; gl.phi = tw.from[1] + (tw.to[1] - tw.from[1]) * e; gl.k = tw.from[2] + (tw.to[2] - tw.from[2]) * e;
       if (x >= 1) gl.tween = null; moving = true;
     } else if (!gl.drag && (Math.abs(gl.vel[0]) > 0.002 || Math.abs(gl.vel[1]) > 0.002)) {
@@ -1214,7 +1225,7 @@
   function spinTo(lon, lat, k, dur = 900) {
     let dl = ((lon - gl.lam + 540) % 360) - 180;   // shortest way round
     gl.vel = [0, 0];
-    gl.tween = { t0: performance.now(), dur: reduced.matches ? 1 : dur, from: [gl.lam, gl.phi, gl.k], to: [lon, lat, k], dl };
+    gl.tween = { t0: performance.now(), dur, from: [gl.lam, gl.phi, gl.k], to: [lon, lat, k], dl };
     wakeGlobe();
   }
   function zoomBy(m) { holdSpin(); spinTo(gl.lam, gl.phi, Math.max(1, Math.min(9, gl.k * m)), 350); }
