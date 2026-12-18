@@ -348,7 +348,7 @@
     }
     // Pad the ink by the contact radius. Empty space around each letter
     // stays passable for both the dot and the plane.
-    function makeImpacts(planeRadius = 0) {
+    function makeImpacts({planeRadius = 0, hitLetters = new Set(), deflected = false} = {}) {
       const h = button.offsetHeight, cell = Math.ceil(h * 1.5);
       const sheet = document.createElement('canvas');
       sheet.width = cell * letters.length;
@@ -367,12 +367,11 @@
       letters[0].parentElement.append(probe);
       const baseline = probe.offsetTop - letters[0].offsetTop;
       probe.remove();
-      const targets = letters.map((el,i) => {
+      letters.forEach((el,i) => {
         const px = cell * (i + .5) - el.offsetWidth / 2;
         const py = (cell - h) / 2 + baseline;
         ink.strokeText(el.textContent,px,py);
         ink.fillText(el.textContent,px,py);
-        return { el, i, hit:false };
       });
       const mask = ink.getImageData(0,0,sheet.width,cell).data;
       const originX = dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
@@ -381,11 +380,11 @@
       // Test the whole distance between frames, including during fast throws.
       function sweep(segments,dx,dy,speed) {
         const distance = Math.hypot(dx,dy);
-        if (distance < .25 || speed < .15 || reduced.matches) return;
+        if (distance < .25 || (!deflected && speed < .15) || reduced.matches) return;
         const force = .35 + .65 * clamp(speed / 1.8);
-        for (const target of targets) {
-          if (target.hit) continue;
-          const {el,i} = target, rect = el.getBoundingClientRect();
+        for (const [i,el] of letters.entries()) {
+          if (hitLetters.has(el)) continue;
+          const rect = el.getBoundingClientRect();
           const cx = rect.x + rect.width/2, cy = rect.y + rect.height/2;
           const tx = getComputedStyle(el).transform;
           const rotation = tx === 'none' ? null : new DOMMatrixReadOnly(tx);
@@ -403,7 +402,7 @@
             return false;
           });
           if (!hit) continue;
-          target.hit = true;
+          hitLetters.add(el);
           const side = i%2 ? 1 : -1;
           const along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
           const push = h*force/distance;
@@ -415,7 +414,8 @@
         }
       }
       if (planeRadius) return sweep;
-      let hitPlane = false, previous = wing.getScreenCTM();
+      // The plane can launch the dot, but that same impulse cannot launch the plane again.
+      let hitPlane = deflected, previous = deflected ? null : wing.getScreenCTM();
       return (x0,y0,x1,y1,speed) => {
         const dx = x1-x0, dy = y1-y0;
         const box = button.getBoundingClientRect();
@@ -434,19 +434,28 @@
 
     // Follow the actual eased flight up to the turn. The automatic trip home
     // is deliberately harmless, and grabbing the dot cancels the old flight.
-    function followThrow(d,x,y,animation) {
-      let prevX = d.x, prevY = d.y, prevTime = 0;
-      const turn = animation.effect.getTiming().duration * .26;
+    function followThrow({x:prevX,y:prevY,impact},path,animation) {
+      let prevTime = 0, next = 0;
+      const duration = animation.effect.getTiming().duration;
+      const turn = duration * path.at(-1).offset;
+      function advance(x,y,time) {
+        if (time <= prevTime) return;
+        impact(prevX,prevY,x,y,Math.hypot(x-prevX,y-prevY)/(time-prevTime));
+        prevX = x; prevY = y; prevTime = time;
+      }
       function sample() {
         if (motion.get(dot) !== animation || reduced.matches) return;
         const time = Math.min(turn, animation.currentTime || 0);
-        const [nextX,nextY] = time === turn ? [x,y] : getComputedStyle(dot).translate.split(' ').map(parseFloat);
-        if (time > prevTime) {
-          const speed = Math.hypot(nextX-prevX,nextY-prevY) / (time-prevTime);
-          d.impact(prevX,prevY,nextX,nextY,speed);
-          prevX = nextX; prevY = nextY; prevTime = time;
+        // Keep the actual bounce path even when a frame spans a change of direction.
+        while (next < path.length && path[next].offset*duration <= time) {
+          const {x,y,offset} = path[next++];
+          advance(x,y,offset*duration);
         }
-        if (time < turn) requestAnimationFrame(sample);
+        if (time < turn) {
+          const [x,y] = getComputedStyle(dot).translate.split(' ').map(parseFloat);
+          if (Number.isFinite(x) && Number.isFinite(y)) advance(x,y,time);
+          requestAnimationFrame(sample);
+        }
       }
       requestAnimationFrame(sample);
     }
@@ -563,7 +572,7 @@
       frames.at(-1).easing = 'cubic-bezier(.48,0,.17,1)';
       frames.push({ translate:`${limit(-x*.07,-22,22)}px ${limit(-y*.07,-20,20)}px`, offset:.8, easing:'ease-out' }, { translate:'0 0' });
       move(dot, frames, 640 + Math.min(320, Math.hypot(x,y)*.38) + flight);
-      if (flight > 3 && d.impact) followThrow(d,x,y,motion.get(dot));
+      if (flight > 3 && d.impact) followThrow(d,[{x,y,offset:frames[1].offset}],motion.get(dot));
     }
     for (const type of ['pointerup','pointercancel','lostpointercapture']) dot.addEventListener(type,release);
     reduced.addEventListener('change', () => {
@@ -611,14 +620,14 @@
       const box = dot.getBoundingClientRect();
       return new DOMPoint(box.left + .58*box.width, box.top + .67*box.height);
     }
-    function deflectDot(point,dx,dy,speed,radius) {
+    function deflectDot(point,dx,dy,speed,radius,hitLetters) {
       const [startX,startY=0] = getComputedStyle(dot).translate.split(' ').map(n=>parseFloat(n) || 0);
       const bounds = hero.getBoundingClientRect();
       const top = Math.max(bounds.top,$('.topbar').getBoundingClientRect().bottom);
       const strength = 1-Math.exp(-1.35*speed);
       const range = Math.min(206,button.offsetHeight*1.95)*(.28+.72*strength);
       const length = Math.hypot(dx,dy);
-      const frames = [];
+      const path = [];
       // Keep the first impulse aligned with the flight. Let the dot bounce
       // off a nearby edge instead of disappearing on narrow screens.
       const bounce = (n,lo,hi) => {
@@ -629,15 +638,19 @@
         const t=i/16, travel=range*(1-(1-t)**3);
         const x=bounce(point.x+travel*dx/length,bounds.left+radius,bounds.right-radius);
         const y=bounce(point.y+travel*dy/length-.6*range*t*(1-t),top+radius,bounds.bottom-radius);
-        frames.push({translate:`${startX+x-point.x}px ${startY+y-point.y}px`,offset:.34*t});
+        path.push({x:startX+x-point.x,y:startY+y-point.y,offset:.34*t});
       }
+      const frames = path.map(({x,y,offset}) => ({translate:`${x}px ${y}px`,offset}));
       const back = .09*range/length;
       frames.at(-1).easing='cubic-bezier(.46,0,.2,1)';
       frames.push({translate:`${-dx*back}px ${-dy*back}px`,offset:.78,easing:'ease-out'}, {translate:'0 0'});
-      // This is a reaction, not a fresh throw back at the plane.
       move(dot,frames,730+350*strength);
+      const impact = makeImpacts({hitLetters,deflected:true});
+      followThrow({x:startX,y:startY,impact},path,motion.get(dot));
     }
     return function beginPlaneThrow(time) {
+      // One kick per letter, whether the wing or the deflected dot reaches it first.
+      const hitLetters = new Set();
       let previous = wing.getScreenCTM(), sweep;
       let lastDot = dotPosition(), hitDot = false;
       return now => {
@@ -651,14 +664,14 @@
           const point = dotPosition(), radius = bounds.height*.08;
           if (!drag && distance >= .25 && speed >= .15 && touchesPlane(previous,current,lastDot,point,radius)) {
             hitDot = true;
-            deflectDot(point,dx,dy,speed,radius);
+            deflectDot(point,dx,dy,speed,radius,hitLetters);
           }
           lastDot = point;
         }
         const pad = Math.max(view.width,view.height)*Math.hypot(current.a,current.b) + bounds.height;
         if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
             Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {
-          sweep ||= makeImpacts(5*Math.hypot(current.a,current.b));
+          sweep ||= makeImpacts({planeRadius:5*Math.hypot(current.a,current.b),hitLetters});
           const segments = wingOutline().map(p => {
             const a = p.matrixTransform(previous), b = p.matrixTransform(current);
             return {x:a.x,y:a.y,dx:b.x-a.x,dy:b.y-a.y};
