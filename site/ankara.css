@@ -31,6 +31,17 @@
   --blue:#9acfff; --sky:#2e4664; --saffron:#ffba75; --accent:#ff925a;
   --print:url(/assets/art/ankara-night.webp); --haze:#08182c;
 }
+/* Keep the original WebPs for older engines and full-resolution postcard export.
+   The mobile print is the 82% crop of the original 1914 x 822 landscape. */
+@supports (background-image:image-set(url(x.avif) type("image/avif"))) {
+  :root { --print:image-set(url(/assets/art/ankara-day-wide.avif) type("image/avif"),url(/assets/art/ankara-day.webp) type("image/webp")); }
+  :root[data-theme="dark"] { --print:image-set(url(/assets/art/ankara-night-wide.avif) type("image/avif"),url(/assets/art/ankara-night.webp) type("image/webp")); }
+  @media(max-width:760px) {
+    :root { --print:image-set(url(/assets/art/ankara-day-mobile.avif) type("image/avif"),url(/assets/art/ankara-day.webp) type("image/webp")); }
+    :root[data-theme="dark"] { --print:image-set(url(/assets/art/ankara-night-mobile.avif) type("image/avif"),url(/assets/art/ankara-night.webp) type("image/webp")); }
+  }
+}
+.card__art picture { display:contents; }
 .progress span { background:var(--accent); }
 .topbar { padding:0 var(--edge); height:86px; gap:16px; justify-content:space-between; }
 .home-page .topbar { position:fixed; inset:0 0 auto; }

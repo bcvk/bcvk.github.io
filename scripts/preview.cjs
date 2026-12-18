@@ -7,7 +7,7 @@ const types = {
   '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2', '.json': 'application/json', '.mp4': 'video/mp4',
-  '.webm': 'video/webm', '.webmanifest': 'application/manifest+json'
+  '.webm': 'video/webm', '.webmanifest': 'application/manifest+json', '.avif': 'image/avif'
 };
 const port = Number(process.argv[2] || 5281);
 if (!fs.existsSync(path.join(root, 'index.html'))) throw Error('Run node scripts/build.mjs first.');

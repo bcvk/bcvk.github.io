@@ -66,21 +66,25 @@
     lang = p === 'tr' ? 'tr' : 'en';
     root.setAttribute('lang', lang);
   }
-  // Fetch only the active theme's skyline, before CSS discovers the background.
+  // Choose a language before starting large downloads for the landing page.
+  var fonts = [];
   if (document.currentScript && document.currentScript.hasAttribute('data-home')) {
     var art = document.createElement('link');
-    art.rel = 'preload'; art.as = 'image'; art.fetchPriority = 'high';
-    art.href = '/assets/art/ankara-' + (theme === 'dark' ? 'night' : 'day') + '.webp';
+    art.rel = 'preload'; art.as = 'image'; art.type = 'image/avif'; art.fetchPriority = 'high';
+    var size = matchMedia('(max-width:760px)').matches ? 'mobile' : 'wide';
+    art.href = '/assets/art/ankara-' + (theme === 'dark' ? 'night' : 'day') + '-' + size + '.avif';
     document.head.appendChild(art);
+    fonts.push('newsreader-latin-standard-normal', 'schibsted-grotesk-latin-wght-normal', 'bricolage-grotesque-latin-standard-normal');
   }
   // Turkish and Polish letters live in the latin-ext font files, so fetch them early.
   if (lang === 'tr' || lang === 'pl') {
-    ['bricolage-grotesque-latin-ext-standard-normal', 'schibsted-grotesk-latin-ext-wght-normal'].forEach(function (f) {
-      var l = document.createElement('link');
-      l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous';
-      l.href = '/assets/fonts/' + f + '.woff2';
-      document.head.appendChild(l);
-    });
+    fonts.push('bricolage-grotesque-latin-ext-standard-normal', 'schibsted-grotesk-latin-ext-wght-normal');
   }
+  fonts.forEach(function (f) {
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous';
+    l.href = '/assets/fonts/' + f + '.woff2';
+    document.head.appendChild(l);
+  });
   root.classList.add('js');
 })();

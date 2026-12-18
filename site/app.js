@@ -82,7 +82,8 @@
       const x = center.left + center.width / 2, y = center.top + center.height / 2;
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
       const img = new Image();
-      img.src = '/assets/art/ankara-' + (next === 'dark' ? 'night' : 'day') + '.webp';
+      const size = matchMedia('(max-width:760px)').matches ? 'mobile' : 'wide';
+      img.src = '/assets/art/ankara-' + (next === 'dark' ? 'night' : 'day') + '-' + size + '.avif';
       await Promise.race([img.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 550))]);
       root.style.setProperty('--origin', x+'px '+y+'px');
       root.style.setProperty('--radius', Math.ceil(radius)+'px');
@@ -678,6 +679,7 @@
   function renderProjects() {
     const wrap = $('[data-projects]');
     const appCard = wrap.querySelector('[data-appcard]'); // built in, kept under Minik Kalp
+    const art = new Map($$('.card', wrap).map(card => [card.dataset.ev, $('.card__art', card)]));
     wrap.innerHTML = '';
     P.forEach((_, i) => {
       const p = project(i);
@@ -692,10 +694,11 @@
       b.innerHTML = `<span class="card__spot"></span>
         ${p.metric ? `<span class="card__metric" aria-hidden="true">${p.metric}</span>` : ''}
         <span class="card__art" aria-hidden="true">${p.video
-          ? `<video class="card__video" muted loop playsinline preload="none" poster="/assets/art/${p.id}-poster.jpg"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
-          : `<img src="/assets/art/${p.art || p.id}.webp" alt="" loading="lazy" decoding="async">`}</span>
+          ? `<video class="card__video" muted loop playsinline preload="none" poster="/assets/art/${p.id}-poster-card.webp"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
+          : ''}</span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${t('card.more')}</span>${p.noai ? `<span class="noai">${t('card.noai')}</span>` : ''}</span></span>`;
+      if (!p.video && art.get(b.dataset.ev)) $('.card__art', b).replaceWith(art.get(b.dataset.ev));
       let details = b;
       if (playable) {
         details = document.createElement('a');

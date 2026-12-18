@@ -321,7 +321,10 @@
         <p class="path__text" data-path-text></p>
       </div>
       <figure class="career-frame" aria-hidden="true">
-        <img loading="lazy" src="/assets/career.webp" width="1536" height="1024" alt="">
+        <picture>
+          <source type="image/avif" srcset="/assets/career-1536.avif">
+          <img loading="lazy" fetchpriority="low" decoding="async" src="/assets/career.webp" width="1536" height="1024" alt="">
+        </picture>
       </figure>
       <div class="career-nav">
         <button type="button" data-turn="-1" aria-label="Previous" data-i18n-aria="studio.prev"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>

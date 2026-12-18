@@ -112,7 +112,7 @@ const stamp = (html) => html.replace(/(["'])\/([a-z0-9]+\.(?:js|css))\?v=[^"']*\
 
 // Only anonymous portfolio pages get Early Hints. Reuse their exact release URLs
 // so the preload and the render-blocking request share a single download.
-const hints = ['styles.css', 'ankara.css', 'boot.js'].map(file =>
+const hints = ['boot.js', 'styles.css', 'ankara.css'].map(file =>
   `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
 ).join(', ');
 const headerRules = publicRoutes.map(route =>
@@ -163,6 +163,7 @@ function headTags({ lang, title, description, canonical, pathOf, image, type = '
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${SITE}${canonical}">
 ${alternatesFor(pathOf)}
+<script src="/boot.js?v=1"${type === 'profile' ? ' data-home' : ''}></script>
 <meta name="theme-color" content="#ffebcc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101f34" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="${type}">
@@ -179,12 +180,11 @@ ${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alt
 <link rel="icon" href="/assets/horizon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+${type === 'profile' ? '' : `<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`}
 <link rel="stylesheet" href="/styles.css?v=1">
 <link rel="stylesheet" href="/ankara.css?v=1">
 ${type === 'profile' ? '<link rel="stylesheet" href="/motion.css?v=1"><link rel="stylesheet" href="/studio.css?v=1">' : ''}
-<script src="/boot.js?v=1"${type === 'profile' ? ' data-home' : ''}></script>
 <script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
 const htmlOpen = (lang) => `<!doctype html>
@@ -376,10 +376,20 @@ ${footer(lang)}`;
 }
 
 /* --------------------------------------------------------- home pages */
+function cardArt(p) {
+  if (p.video) return `<img src="/assets/art/${p.id}-poster-card.webp" width="640" height="274" alt="" loading="lazy" decoding="async">`;
+  const name = p.art || p.id;
+  const dims = { dash: [1053, 540], chip: [623, 540], 'minik-screens': [769, 532] }[name];
+  const base = '/assets/art/' + name;
+  if (!dims) return `<img src="${base}.webp" alt="" loading="lazy" decoding="async">`;
+  const [w,h] = dims;
+  return `<picture><source type="image/avif" srcset="${base}-600.avif 600w, ${base}-${w}.avif ${w}w" sizes="(max-width: 760px) calc(100vw - 84px), (max-width: 1450px) 44vw, 630px">
+    <img src="${base}.webp" width="${w}" height="${h}" alt="" loading="lazy" fetchpriority="low" decoding="async"></picture>`;
+}
 function cards(lang) {
   return projects(lang).map((p, i) => `<a class="card card--${p.size}${p.tone ? ' card--' + p.tone : ''}" href="${projectPath(p, lang)}" data-cats="${p.cats.join(' ')}" data-ev="project-${p.id}" style="--d:${i}">
         <span class="card__spot"></span>
-        <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.video ? p.id + '-poster.jpg' : (p.art || p.id) + '.webp'}" alt="" loading="lazy" decoding="async"></span>
+        <span class="card__art" aria-hidden="true">${cardArt(p)}</span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>${p.id === 'minik' ? '\n      ' + appCard(lang) : ''}`).join('\n      ');
 }
@@ -400,7 +410,7 @@ function homePage(lang) {
     { '@type': 'FAQPage', '@id': `${SITE}${url === '/' ? '/' : url}#faq`, inLanguage: LANG[lang].hl, mainEntity: [1, 2, 3].map((n) => ({
       '@type': 'Question', name: t(lang, `faq.q${n}`), acceptedAnswer: { '@type': 'Answer', text: t(lang, `faq.a${n}`) } })) }
   ];
-  const extra = `\n<link rel="preload" href="/assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>\n<meta property="profile:first_name" content="Burak">\n<meta property="profile:last_name" content="Çevik">`;
+  const extra = `\n<meta property="profile:first_name" content="Burak">\n<meta property="profile:last_name" content="Çevik">`;
   let html = TEMPLATE;
   html = html.replace(/^<!doctype html>\n<html[^>]*>/, htmlOpen(lang));
   html = html.replace(/<head>[\s\S]*?<\/head>/, `<head>\n${headTags({ lang, title: t(lang, 'title'), description: t(lang, 'meta.description'), canonical: url, pathOf: homePath, image: homeOg(lang), type: 'profile', ld, extra })}\n</head>`);
