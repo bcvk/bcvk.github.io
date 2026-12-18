@@ -17,7 +17,7 @@ Gündüz ve gece çizimleri `site/assets/art/ankara-day.webp` ile `site/assets/a
 
 ## Etkileşimler
 
-Güneş veya ay tema değiştirir. Giriş ve iletişim bölümlerindeki kâğıt uçaklara dokununca uçaklar çizgiyi geri sarıp yeniden uçar. Uçağı hızlıca fırlatırsanız son hareketinizin yönünde süzülür, ardından en yakın rota noktasına döner ve uçuşunu tamamlar. Yavaşça bırakırsanız doğrudan rotasına döner. Kartpostal yap düğmesi düzenleyiciyi açar. Ziyaretçi manzarayı değiştirip kendi mesajıyla 1800 × 1080 piksel PNG indirebilir. Çipik kartındaki düğme ise dört desenli bir yazıcı simülasyonu açar. Bu demo mikrofon veya fiziksel yazıcı kullanmaz. Çıkartma 720 × 536 piksel PNG olarak kaydedilir.
+Güneş veya ay tema değiştirir. Girişteki kâğıt uçak sayfa açıldığında, iletişimdeki uçak ise o bölüme ilk geldiğinizde B ve Ç harflerini çizer. Uçağa dokunursanız çizimi tekrarlar. Hızlıca fırlatırsanız son hareketinizin yönünde süzülür, ardından rotanın başına dönüp iki harfi yeniden çizer. Yavaşça bırakırsanız doğrudan rotasına döner. Kartpostal yap düğmesi düzenleyiciyi açar. Ziyaretçi manzarayı değiştirip kendi mesajıyla 1800 × 1080 piksel PNG indirebilir. Çipik kartındaki düğme ise dört desenli bir yazıcı simülasyonu açar. Bu demo mikrofon veya fiziksel yazıcı kullanmaz. Çıkartma 720 × 536 piksel PNG olarak kaydedilir.
 
 Her iki görsel de tarayıcıda oluşturulur. Girilen metinler sunucuya iletilmez. Hareketler `site/motion.css`, gece ve gündüz sahnesi ile kartpostal `site/sky.js`, çıkartma simülasyonu `site/printer.js` içindedir. Yeni animasyonlar cihazın hareket azaltma tercihine uyar.
 

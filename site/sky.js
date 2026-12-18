@@ -40,11 +40,10 @@
   const flight = $('.flight'), mailFlight = $('.post-flight');
   flight.hidden = mailFlight.hidden = false;
 
-  // The two illustrations use their own SVG coordinates. Advance the plane
-  // and the reveal mask together using distance along the same curve.
+  // Both planes write the same initials, with independent masks and controls.
   function paperFlight(button, path, trail, place, heroFlight = false, beginImpacts) {
     const total = path.getTotalLength();
-    let position = 1, target = 1, frame = 0;
+    let position = 1, target = 1, frame = 0, arrival;
     trail.style.strokeDasharray = total+' '+total;
     let lastPoint, lastAngle;
     function heading(distance) {
@@ -58,9 +57,10 @@
       lastPoint=path.getPointAtLength(distance);
       lastAngle=heading(distance);
       trail.style.strokeDashoffset = total - distance;
-      place(lastPoint,lastAngle,lift);
+      place(lastPoint,lastAngle,lift,position);
     }
     function settle() {
+      arrival?.disconnect();
       clearLine();
       cancelAnimationFrame(frame);
       target=1;
@@ -69,19 +69,23 @@
       button.classList.add('landed');
     }
     function travel(to, intro = false) {
+      arrival?.disconnect();
       cancelAnimationFrame(frame);
       button.classList.remove('landed');
       button.style.opacity=1;
       target=to;
-      const start = performance.now() + (intro ? 380 : 0);
+      let previous = performance.now() + (intro && heroFlight ? 380 : 0), elapsed = 0;
       const from = position;
-      const duration = intro ? 3800 : 220 + (to < from ? 900 : (heroFlight ? 2660 : 1170)) * Math.abs(to - from);
+      const duration = intro ? 3800 : 220 + (to < from ? 900 : 2660) * Math.abs(to - from);
       function tick(now) {
         if (reduced.matches) { settle(); return; }
-        const t=clamp((now-start)/duration);
+        // A slow frame while scrolling must not skip a whole letter or the cedilla.
+        elapsed += Math.min(48,Math.max(0,now-previous));
+        previous = Math.max(previous,now);
+        const t=clamp(elapsed/duration);
         const ease=intro ? (t<.7 ? t/.85 : 1-(1-t)**2/.51) : .5-.5*Math.cos(Math.PI*t);
         drawAt(from+(to-from)*ease, intro ? 0 : Math.sin(t*Math.PI)*(to<from ? -1 : 1));
-        if (intro) button.style.opacity=clamp(t*7);
+        if (intro && heroFlight) button.style.opacity=clamp(t*7);
         if (t<1) frame=requestAnimationFrame(tick);
         else if (to<1) travel(1);
         else settle();
@@ -99,8 +103,8 @@
       // A second click while rewinding immediately sends it forward again.
       travel(target<1 ? 1 : .09);
     }
-    // Work in each illustration's own coordinates, including mirrored layouts.
-    const svg = path.ownerSVGElement;
+    // The path lives in the header, but pointer positions belong to the local SVG.
+    const svg = trail.ownerSVGElement;
     const handle = button.querySelector('.post-plane') || button;
     const line = document.createElementNS(svg.namespaceURI, 'path');
     line.setAttribute('class','return-trail');
@@ -131,7 +135,7 @@
       const a=path.getPointAtLength(total*position);
       const bend=Math.min(65, Math.hypot(p.x-a.x,p.y-a.y)*.24);
       line.setAttribute('d','M'+a.x+' '+a.y+' Q'+((a.x+p.x)/2)+' '+((a.y+p.y)/2+bend)+' '+p.x+' '+p.y);
-      place(p,angle,lift);
+      place(p,angle,lift,position);
       lastPoint=p;
       lastAngle=angle;
     }
@@ -151,7 +155,6 @@
       if (length<10 || speed<.38) return null;
       const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
       const plan=flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
-      if (!heroFlight) return plan;
       // Even a throw against the viewport edge should retrace both initials.
       return plan || {tip:lastPoint,duration:0};
     }
@@ -200,9 +203,8 @@
     }
     function coast({tip,duration,roll=0}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
-      // Both throws and dot impacts send the hero plane back before the B.
-      // On narrow screens skip just the faded lead-in to keep the wing on screen.
-      const end=heroFlight ? (svg.getBoundingClientRect().left < handle.offsetWidth/2 ? .06 : 0) : nearest(tip);
+      // Rejoin before the B, skipping the faded lead-in near the screen edge.
+      const end=svg.getBoundingClientRect().left < handle.getBoundingClientRect().width/2 ? .06 : 0;
       const goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
       const headingOut=duration ? Math.atan2(dy,dx)*180/Math.PI : lastAngle;
@@ -210,7 +212,7 @@
       const bank=lastAngle, out=bank+turn(bank,headingOut);
       const homeDistance=Math.hypot(goal.x-tip.x,goal.y-tip.y);
       // Face the start on the long leg back, then bank into the first stroke.
-      const back=heroFlight && homeDistance>50 ? turn(out,Math.atan2(goal.y-tip.y,goal.x-tip.x)*180/Math.PI) : 0;
+      const back=homeDistance>50 ? turn(out,Math.atan2(goal.y-tip.y,goal.x-tip.x)*180/Math.PI) : 0;
       const landing=turn(out+back,heading(end*total));
       const homeTime=420+Math.min(450,homeDistance*1.1);
       const smooth=t=>t*t*(3-2*t);
@@ -221,7 +223,7 @@
         const home=clamp((ms-duration*.66)/homeTime), v=smooth(home);
         const x=p.x+dx*u, y=p.y+dy*u;
         const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17)*(roll ? -1 : 1);
-        position=initial+(end-initial)*(heroFlight ? v : smooth(t));
+        position=initial+(end-initial)*v;
         trail.style.strokeDashoffset=total*(1-position);
         const next = {x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift};
         // The return curve blends into the throw. Stop checking for contact
@@ -257,6 +259,7 @@
       if(drag || e.button!==0 || !e.isPrimary) return;
       suppressClick=false;
       if(handle!==button && !handle.contains(e.target) && e.pointerType!=='mouse') return;
+      arrival?.disconnect();
       button.setPointerCapture(e.pointerId);
       cancelAnimationFrame(frame);
       const p=local(e);
@@ -304,8 +307,16 @@
 
 
     reduced.addEventListener('change',()=>{if (!drag) settle();});
-    if (heroFlight && !reduced.matches) { position=0; travel(1,true); }
-    else settle();
+    if (reduced.matches) settle();
+    else if (heroFlight) { position=0; travel(1,true); }
+    else {
+      // Save the first flight for when the visitor reaches the contact form.
+      drawAt(0);
+      arrival = new IntersectionObserver(entries => {
+        if (entries.at(-1).intersectionRatio >= .55 && !drag) travel(1,true);
+      },{threshold:.55});
+      arrival.observe(button);
+    }
     return {replay,deflect};
   }
 
@@ -319,8 +330,11 @@
   $('.route-hit').addEventListener('click',airmail.replay);
 
   const glider = $('.post-plane');
-  paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift) => {
-    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+(1+lift*.12)+') translate(-324 -47)');
+  paperFlight(mailFlight,route,$('#mailwake use'),(point,angle,lift,progress) => {
+    // Keep the smaller loops visible, then open the wings on final approach.
+    const routeSize = 1 - .48*clamp((1-progress)*10);
+    const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
+    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+size+') translate(-324 -47)');
   });
 
 
