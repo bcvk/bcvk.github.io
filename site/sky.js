@@ -510,8 +510,32 @@
     });
     if (!letters.length) return;
     contactTitle.setAttribute('aria-label',text);
-    contactTitle.replaceChildren(...parts);
-    if (!punctuation) return planeTracker(glider,contactTitle,letterPhysics(letters).prepareInk).track;
+    if (!punctuation) {
+      contactTitle.replaceChildren(...parts);
+      return planeTracker(glider,contactTitle,letterPhysics(letters).prepareInk).track;
+    }
+    // Keep the text inline for wrapping and joined scripts, independently of the dot.
+    const words = document.createElement('span');
+    words.className = 'contact-letters';
+    words.append(...parts);
+    function syncControl() {
+      if (reduced.matches) {
+        words.removeAttribute('role');
+        words.removeAttribute('tabindex');
+        words.removeAttribute('aria-label');
+      } else {
+        words.setAttribute('role','button');
+        words.tabIndex = 0;
+        words.setAttribute('aria-label',text + ' ' + T['contact.scatter']);
+      }
+    }
+    syncControl();
+    reduced.addEventListener('change',syncControl);
+    words.addEventListener('keydown', e => {
+      if (reduced.matches || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      if (!e.repeat) words.click();
+    });
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.className = 'contact-dot';
@@ -520,7 +544,7 @@
     mark.className = 'sr';
     mark.textContent = punctuation;
     dot.append(mark);
-    contactTitle.append(dot);
+    contactTitle.replaceChildren(words,dot);
     return playTitle(contactTitle,letters,dot,glider);
   }
 
@@ -621,23 +645,26 @@
       requestAnimationFrame(sample);
     }
     function scatter(x) {
-      const { height:h, width:w, left } = button.getBoundingClientRect();
-      const greeting = $('.greeting span').getBoundingClientRect();
+      const { width:w, left } = button.getBoundingClientRect();
+      const h = lineHeight();
+      const greeting = contact ? null : $('.greeting span').getBoundingClientRect();
       letters.forEach((el, i) => {
         const cx = left + center(el), dx = cx - left - x, side = Math.sign(dx) || 1;
         const strength = 1 - .45 * Math.abs(dx) / w;
-        const belowGreeting = rtl ? cx > greeting.left - h*.4 : cx < greeting.right + h*.4;
+        const belowGreeting = greeting && (rtl ? cx > greeting.left - h*.4 : cx < greeting.right + h*.4);
         const lift = i % 2 ? (belowGreeting ? -.29 : -.67) : .25;
         const shift = side * h * strength * (.18 + Math.random() * .32);
         const margin = h * .54;
         kick(el, limit(shift,margin-cx,innerWidth-margin-cx), h * lift * (.8 + Math.random() * .37),
           side * (14 + Math.random() * 23), 860 + Math.random() * 180, 125 * Math.abs(dx) / w);
       });
+      const cx = left + dotCenter();
+      const hop = contact ? limit((rtl ? -.28 : .28)*h, dot.offsetWidth-cx, root.clientWidth-dot.offsetWidth-cx) : .28*h;
       move(dot, [
         { translate:'0 0', easing:'ease-out' },
-        { translate:`${.28*h}px ${-h}px`, offset:.36, easing:'ease-in' },
+        { translate:`${hop}px ${-h}px`, offset:.36, easing:'ease-in' },
         { translate:'0 0', offset:.68, easing:'ease-out' },
-        { translate:`${.06*h}px ${-.23*h}px`, offset:.83, easing:'ease-in' },
+        { translate:`${hop*3/14}px ${-.23*h}px`, offset:.83, easing:'ease-in' },
         { translate:'0 0' }
       ], 920);
     }
@@ -666,19 +693,26 @@
       });
     }
     button.addEventListener('pointermove', e => {
-      if (contact || drag || e.pointerType !== 'mouse' || reduced.matches) return;
-      const x = e.clientX - button.getBoundingClientRect().left;
-      const el = letters.find(l => Math.abs(center(l)-x) <= l.offsetWidth/2);
+      if (drag || e.pointerType !== 'mouse' || reduced.matches) return;
+      let el;
+      if (contact) {
+        if (letters.includes(e.target)) el = e.target;
+      } else {
+        const x = e.clientX - button.getBoundingClientRect().left;
+        el = letters.find(l => Math.abs(center(l)-x) <= l.offsetWidth/2);
+      }
       if (el && el !== lastLetter && !motion.has(el)) {
-        kick(el, e.movementX > 0 ? 2 : -2, -button.offsetHeight*.13, e.movementX > 0 ? 6 : -6, 475);
+        kick(el, e.movementX > 0 ? 2 : -2, -lineHeight()*.13, e.movementX > 0 ? 6 : -6, 475);
       }
       lastLetter = el;
     });
     button.addEventListener('pointerleave', () => { lastLetter = null; });
     button.addEventListener('click', e => {
       if (reduced.matches || drag || (suppressClick && e.detail)) return;
-      if (e.target === dot) skipDot();
-      else if (!contact) scatter(e.detail ? e.clientX - button.getBoundingClientRect().left : button.offsetWidth / 2);
+      if (dot.contains(e.target)) skipDot();
+      else if (!contact || e.target.closest('.contact-letters')) {
+        scatter(e.detail ? e.clientX - button.getBoundingClientRect().left : button.offsetWidth / 2);
+      }
     });
     button.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0 || drag) return;

@@ -10,6 +10,11 @@
 .name-play i { display:inline-block; }
 .name-play i { font-style:normal; transform-origin:50% 70%; pointer-events:none; }
 .contact__title { position:relative; }
+.contact-letters[role="button"] {
+  cursor:pointer; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.contact-letters:focus-visible { outline-offset:.08em; }
 .contact-dot {
   display:inline-block; vertical-align:baseline; box-sizing:border-box; padding:0;
   border:0; border-radius:50%; appearance:none; background:var(--accent);
