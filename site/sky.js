@@ -317,6 +317,94 @@
         { transform:'none' }
       ], duration, delay);
     }
+    // Pad each glyph's ink by the radius of the dot. The empty space around
+    // a letter (and between the two words) is not a collision surface.
+    function makeImpacts() {
+      const h = button.offsetHeight, cell = Math.ceil(h * 1.5);
+      const sheet = document.createElement('canvas');
+      sheet.width = cell * letters.length;
+      sheet.height = cell;
+      const ink = sheet.getContext('2d');
+      const style = getComputedStyle(letters[0]);
+      ink.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      ink.textAlign = 'left';
+      const period = ink.measureText('.');
+      const radius = (period.actualBoundingBoxLeft + period.actualBoundingBoxRight) / 2 || h * .08;
+      // Ignore antialiased fringes where the resting dot almost touches the k.
+      ink.lineWidth = radius * 1.6;
+      ink.lineJoin = 'round';
+      const probe = document.createElement('b');
+      probe.style.display = 'inline-block';
+      letters[0].parentElement.append(probe);
+      const baseline = probe.offsetTop - letters[0].offsetTop;
+      probe.remove();
+      const targets = letters.map((el,i) => {
+        const px = cell * (i + .5) - el.offsetWidth / 2;
+        const py = (cell - h) / 2 + baseline;
+        ink.strokeText(el.textContent,px,py);
+        ink.fillText(el.textContent,px,py);
+        return { el, i, hit:false };
+      });
+      const mask = ink.getImageData(0,0,sheet.width,cell).data;
+      const originX = dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
+      const originY = baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
+
+      // Sweep the whole segment, even if a fast flick crossed several letters
+      // between pointer events. Each letter takes one impulse per throw.
+      return (x0,y0,x1,y1,speed) => {
+        const dx = x1-x0, dy = y1-y0, distance = Math.hypot(dx,dy);
+        if (distance < .25 || speed < .15 || reduced.matches || (x0 >= 0 && dx >= 0)) return;
+        const box = button.getBoundingClientRect();
+        const startX = box.left + originX + x0, startY = box.top + originY + y0;
+        const steps = Math.ceil(distance / 2);
+        const force = .35 + .65 * clamp(speed / 1.8);
+        for (const target of targets) {
+          if (target.hit) continue;
+          const {el,i} = target, rect = el.getBoundingClientRect();
+          const cx = rect.x + rect.width/2, cy = rect.y + rect.height/2;
+          if (Math.abs(startX + dx/2 - cx) > (Math.abs(dx)+cell)/2 ||
+              Math.abs(startY + dy/2 - cy) > (Math.abs(dy)+cell)/2) continue;
+          const tx = getComputedStyle(el).transform;
+          const rotation = tx === 'none' ? null : new DOMMatrixReadOnly(tx);
+          const cos = rotation?.a ?? 1, sin = rotation?.b ?? 0;
+          for (let j=0; j<=steps; j++) {
+            const x = startX + dx*j/steps - cx, y = startY + dy*j/steps - cy;
+            const u = Math.floor(cell/2 + cos*x + sin*y);
+            const v = Math.floor(cell/2 - sin*x + cos*y);
+            if (u<0 || u>=cell || v<0 || v>=cell || mask[(v*sheet.width + i*cell + u)*4+3] < 64) continue;
+            target.hit = true;
+            const side = i%2 ? 1 : -1;
+            const along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
+            const push = h*force/distance;
+            const ax = (dx*along - dy*across) * push;
+            const ay = (dy*along + dx*across) * push;
+            const margin = rect.width/2 + radius;
+            kick(el, limit(ax, margin-cx, innerWidth-margin-cx), limit(ay,-h*.82,h*.48),
+              side * (18 + 32*force), 680 + 290*force + 30*(i%3));
+            break;
+          }
+        }
+      };
+    }
+
+    // Follow the actual eased flight up to the turn. The automatic trip home
+    // is deliberately harmless, and grabbing the dot cancels the old flight.
+    function followThrow(d,x,y,animation) {
+      let prevX = d.x, prevY = d.y, prevTime = 0;
+      const turn = animation.effect.getTiming().duration * .26;
+      function sample() {
+        if (motion.get(dot) !== animation || reduced.matches) return;
+        const time = Math.min(turn, animation.currentTime || 0);
+        const [nextX,nextY] = time === turn ? [x,y] : getComputedStyle(dot).translate.split(' ').map(parseFloat);
+        if (time > prevTime) {
+          const speed = Math.hypot(nextX-prevX,nextY-prevY) / (time-prevTime);
+          d.impact(prevX,prevY,nextX,nextY,speed);
+          prevX = nextX; prevY = nextY; prevTime = time;
+        }
+        if (time < turn) requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    }
     function scatter(x) {
       const { height:h, width:w, left } = button.getBoundingClientRect();
       const greeting = $('.greeting span').getBoundingClientRect();
@@ -397,8 +485,14 @@
       suppressClick = true;
       const x = limit(d.ox + dx,d.left,d.right), y = limit(d.oy + dy,d.top,d.bottom);
       const dt = Math.max(5, e.timeStamp - d.time);
-      d.vx = .35*d.vx + .65*(x-d.x)/dt;
-      d.vy = .35*d.vy + .65*(y-d.y)/dt;
+      // Pausing to aim clears momentum from the previous direction.
+      const carry = dt < 90 ? .35 : 0;
+      d.vx = carry*d.vx + (1-carry)*(x-d.x)/dt;
+      d.vy = carry*d.vy + (1-carry)*(y-d.y)/dt;
+      if (!reduced.matches) {
+        d.impact ||= makeImpacts();
+        d.impact(d.x,d.y,x,y,Math.hypot(x-d.x,y-d.y)/dt);
+      }
       d.x = x; d.y = y; d.time = e.timeStamp;
       dot.style.translate = `${x}px ${y}px`;
     });
@@ -410,7 +504,7 @@
       dot.style.translate = '';
       if (reduced.matches || !suppressClick) return;
       const glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
-        ? Math.min(118, 165 / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
+        ? Math.min(146, button.offsetHeight * 3.2 / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
       const x = limit(d.x+d.vx*glide,d.left,d.right), y = limit(d.y+d.vy*glide,d.top,d.bottom);
       const flight = Math.hypot(x-d.x,y-d.y);
       const frames = [{ translate:`${d.x}px ${d.y}px`, easing:'ease-out' }];
@@ -418,7 +512,7 @@
       frames.at(-1).easing = 'cubic-bezier(.48,0,.17,1)';
       frames.push({ translate:`${limit(-x*.07,-22,22)}px ${limit(-y*.07,-20,20)}px`, offset:.8, easing:'ease-out' }, { translate:'0 0' });
       move(dot, frames, 640 + Math.min(320, Math.hypot(x,y)*.38) + flight);
-      if (flight > 40) letters.forEach((el,i) => kick(el,0,-button.offsetHeight*.16,5,425,(9-i)*30));
+      if (flight > 3 && d.impact) followThrow(d,x,y,motion.get(dot));
     }
     for (const type of ['pointerup','pointercancel','lostpointercapture']) dot.addEventListener(type,release);
     reduced.addEventListener('change', () => {
