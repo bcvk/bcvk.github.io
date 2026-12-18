@@ -75,7 +75,7 @@
       target=to;
       const start = performance.now() + (intro ? 380 : 0);
       const from = position;
-      const duration = intro ? 2500 : 220 + (to < from ? 900 : 1170) * Math.abs(to - from);
+      const duration = intro ? 3050 : 220 + (to < from ? 900 : (arrive ? 1920 : 1170)) * Math.abs(to - from);
       function tick(now) {
         if (reduced.matches) { settle(); return; }
         const t=clamp((now-start)/duration);
@@ -165,12 +165,16 @@
       const tip=new DOMPoint(center.x+vx*range,center.y+vy*range).matrixTransform(matrix.inverse());
       return {tip, duration:210+Math.min(260,range*1.6)};
     }
-    function deflect(vx,vy,speed,lever) {
+    function deflect(vx,vy,speed,lever,hitLetters) {
       if (drag || reduced.matches) return false;
       const strength = 1-Math.exp(-speed*.95);
-      const range = Math.min(190,innerWidth*.32)*strength;
+      // On phones the plane starts below the copy. Allow a strong hit enough
+      // travel to cross the name, without steering the plane towards it.
+      const rect = button.getBoundingClientRect(), name = $('.name-play').getBoundingClientRect();
+      const gap = name.top + name.height/2 - (rect.top + rect.height/2);
+      const range = (gap*vy > 0 ? Math.min(560,Math.abs(gap)+165) : Math.min(190,innerWidth*.32))*strength;
       // Bank along the navigation bar instead of flying behind its links.
-      const roomAbove = Math.max(0,button.getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom + 8);
+      const roomAbove = Math.max(0,rect.top - $('.topbar').getBoundingClientRect().bottom + 8);
       if (-vy*range > roomAbove) {
         vy = -roomAbove/range;
         vx = (Math.sign(vx) || (rtl ? -1 : 1)) * Math.sqrt(1-vy*vy);
@@ -182,8 +186,8 @@
       button.classList.add('loose');
       button.style.opacity=1;
       // An off-centre strike twists the wing more than a direct hit.
-      const roll = (rtl ? -1 : 1) * (lever < 0 ? -1 : 1) * (28 + 74*Math.abs(lever));
-      coast({...launch,roll:roll*strength});
+      const roll = (lever < 0 ? -1 : 1) * (28 + 74*Math.abs(lever));
+      coast({...launch,roll:roll*strength},beginImpacts?.(performance.now(),hitLetters));
       return true;
     }
     function finishReturn() {
@@ -423,7 +427,8 @@
         if (!hitPlane && !reduced.matches) {
           const current = wing.getScreenCTM();
           if (previous && current && speed >= .15) {
-            hitPlane = strikePlane(previous,current,x,y,dx,dy,radius,speed);
+            hitPlane = strikePlane(previous,current,x,y,dx,dy,radius,speed,hitLetters);
+            if (hitPlane) return true;
           }
           previous = current;
         }
@@ -432,15 +437,30 @@
       };
     }
 
+    // The plane takes the impulse. The dot recoils rather than racing it to the name.
+    function reboundDot(bounds,x,y,dx,dy,speed) {
+      const scale = Math.min(42,button.offsetHeight*.38)*clamp(speed/1.6) / (Math.hypot(dx,dy)||1);
+      const rx = limit(x-dx*scale,bounds.left,bounds.right);
+      const ry = limit(y-dy*scale,bounds.top,bounds.bottom);
+      move(dot,[
+        {translate:`${x}px ${y}px`,easing:'ease-out'},
+        {translate:`${rx}px ${ry}px`,offset:.2,easing:'cubic-bezier(.46,0,.2,1)'},
+        {translate:`${-x*.045}px ${-y*.045}px`,offset:.82,easing:'ease-out'},
+        {translate:'0 0'}
+      ],800);
+    }
+
     // Follow the actual eased flight up to the turn. The automatic trip home
     // is deliberately harmless, and grabbing the dot cancels the old flight.
-    function followThrow({x:prevX,y:prevY,impact},path,animation) {
+    function followThrow(throwState,path,animation) {
+      let {x:prevX,y:prevY} = throwState;
       let prevTime = 0, next = 0;
       const duration = animation.effect.getTiming().duration;
       const turn = duration * path.at(-1).offset;
       function advance(x,y,time) {
         if (time <= prevTime) return;
-        impact(prevX,prevY,x,y,Math.hypot(x-prevX,y-prevY)/(time-prevTime));
+        const dx=x-prevX, dy=y-prevY, speed=Math.hypot(dx,dy)/(time-prevTime);
+        if (throwState.impact(prevX,prevY,x,y,speed)) reboundDot(throwState,x,y,dx,dy,speed);
         prevX = x; prevY = y; prevTime = time;
       }
       function sample() {
@@ -545,7 +565,7 @@
       d.vy = carry*d.vy + (1-carry)*(y-d.y)/dt;
       if (!reduced.matches) {
         d.impact ||= makeImpacts();
-        d.impact(d.x,d.y,x,y,Math.hypot(x-d.x,y-d.y)/dt);
+        if (d.impact(d.x,d.y,x,y,Math.hypot(x-d.x,y-d.y)/dt)) d.hitAt = e.timeStamp;
       }
       d.x = x; d.y = y; d.time = e.timeStamp;
       dot.style.translate = `${x}px ${y}px`;
@@ -557,6 +577,10 @@
       dot.classList.remove('held');
       dot.style.translate = '';
       if (reduced.matches || !suppressClick) return;
+      if (e.type === 'pointerup' && d.hitAt != null && e.timeStamp-d.hitAt < 100) {
+        reboundDot(d,d.x,d.y,d.vx,d.vy,Math.hypot(d.vx,d.vy));
+        return;
+      }
       let glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
         ? Math.min(146, button.offsetHeight * 3.2 / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
       // Shorten a throw at the edge without changing the direction of aim.
@@ -607,13 +631,13 @@
       };
       return wingOutline().some(touches) || wings.some(path=>path.isPointInFill(b));
     }
-    function strikePlane(previous,current,x,y,dx,dy,radius,speed) {
+    function strikePlane(previous,current,x,y,dx,dy,radius,speed,hitLetters) {
       const distance = Math.hypot(dx,dy);
       if (distance < .25 || !touchesPlane(previous,current,new DOMPoint(x,y),new DOMPoint(x+dx,y+dy),radius)) return false;
       const center = pivot.matrixTransform(current);
       const vx = dx/distance, vy = dy/distance;
       const offset = ((x-center.x)*vy - (y-center.y)*vx) / (plane.offsetWidth*.5);
-      return airmail.deflect(vx,vy,speed,limit(offset,-1,1));
+      return airmail.deflect(vx,vy,speed,limit(offset,-1,1),hitLetters);
     }
     function dotPosition() {
       // The period sits near the baseline, well below the centre of its line box.
@@ -648,11 +672,11 @@
       const impact = makeImpacts({hitLetters,deflected:true});
       followThrow({x:startX,y:startY,impact},path,motion.get(dot));
     }
-    return function beginPlaneThrow(time) {
-      // One kick per letter, whether the wing or the deflected dot reaches it first.
-      const hitLetters = new Set();
+    return function beginPlaneThrow(time,priorHits) {
+      // Share the first object's hits and never knock it back a second time.
+      const hitLetters = priorHits ?? new Set();
       let previous = wing.getScreenCTM(), sweep;
-      let lastDot = dotPosition(), hitDot = false;
+      let lastDot = dotPosition(), hitDot = !!priorHits;
       return now => {
         const current = wing.getScreenCTM();
         if (!current || !previous || reduced.matches) return;
