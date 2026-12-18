@@ -9,12 +9,6 @@
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://itunes.apple.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.scdn.co https://*.mzstatic.com; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com https://calendar.google.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'; upgrade-insecure-requests
 
-/
-  Cache-Control: public, max-age=0, must-revalidate
-
-/tr
-  Cache-Control: public, max-age=0, must-revalidate
-
 /.well-known/security.txt
   Content-Type: text/plain; charset=utf-8
 

@@ -26,6 +26,8 @@ export async function onRequest({ request, next }) {
     out.headers.set('Referrer-Policy', 'no-referrer');
     out.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     if ((out.headers.get('Content-Type') || '').startsWith('text/html')) {
+      // Keep the one-time sign-in confirmation page free of injected scripts.
+      out.headers.set('Cache-Control', 'private, no-store, no-transform');
       out.headers.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
     }
     return out;

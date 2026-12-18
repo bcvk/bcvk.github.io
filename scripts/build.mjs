@@ -75,11 +75,8 @@ const write = (rel, text) => { const f = path.join(OUT, rel); fs.mkdirSync(path.
 const exists = (rel) => fs.existsSync(path.join(OUT, rel));
 // Give each HTML response a fresh CSP nonce without invoking Functions for static assets.
 const routes = JSON.parse(fs.readFileSync(path.join(SRC, '_routes.json'), 'utf8'));
-routes.include.push('/admin', '/privacy', '/404');
-for (const {code} of LANGS) {
-  if (code !== 'en') routes.include.push(homePath(code));
-  routes.include.push(listPath(code), listPath(code) + '/*');
-}
+const publicRoutes = LANGS.flatMap(({code}) => [homePath(code), listPath(code), listPath(code) + '/*']);
+routes.include = [...new Set([...routes.include, '/admin', '/privacy', '/404', ...publicRoutes])];
 write('_routes.json', JSON.stringify(routes, null, 2));
 const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
 
@@ -112,6 +109,16 @@ for (const f of fs.readdirSync(OUT)) {
   hashes[f] = crypto.createHash('sha256').update(text).digest('hex').slice(0, 10);
 }
 const stamp = (html) => html.replace(/(["'])\/([a-z0-9]+\.(?:js|css))\?v=[^"']*\1/g, (m, q, f) => (hashes[f] ? `${q}/${f}?v=${hashes[f]}${q}` : m));
+
+// Only anonymous portfolio pages get Early Hints. Reuse their exact release URLs
+// so the preload and the render-blocking request share a single download.
+const hints = ['styles.css', 'ankara.css', 'boot.js'].map(file =>
+  `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
+).join(', ');
+const headerRules = publicRoutes.map(route =>
+  `${route}\n  Cache-Control: public, max-age=0, must-revalidate\n  Link: ${hints}\n`
+);
+fs.appendFileSync(path.join(OUT, '_headers'), '\n' + headerRules.join('\n'));
 
 /* --------------------------------------------------------- shared bits */
 const SAME_AS = ['https://www.linkedin.com/in/bcvk', 'https://github.com/bcvk', 'https://minikkalp.app', 'https://littlepip.app', `https://apps.apple.com/app/id${APP_ID}`, 'https://usetamga.com'];
