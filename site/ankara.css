@@ -60,7 +60,7 @@
 [dir=rtl] .intro { margin-right:var(--edge); margin-left:auto; }
 [dir=rtl] .skyline { transform:scaleX(-1); }
 .greeting { display:flex; align-items:center; gap:15px; font-size:clamp(18px,1.36vw,22px); font-weight:550; letter-spacing:-.025em; }
-.greeting img { width:48px; height:48px; box-shadow:0 0 0 2px #fff9; }
+.greeting img { width:64px; height:64px; box-shadow:0 0 0 1.5px #fff9; }
 .intro h1 { margin:.21em 0 .13em -.038em; font:520 min(8.1vw,120px)/.99 var(--serif); letter-spacing:-.038em; white-space:nowrap; }
 [dir=rtl] .intro h1 { text-align:right; }
 .intro h1 span:last-child { color:var(--accent); }
@@ -141,7 +141,7 @@
  .intro h1 { font-size:15.8vw; margin:.31em 0 .21em -.035em; }
  .intro p { max-width:33em; font-size:clamp(16px,3.3vw,19px); line-height:1.52; }
  .greeting { font-size:17px; gap:12px; }
- .greeting img { width:42px; height:42px; }
+ .greeting img { width:56px; height:56px; }
  .hero__actions { margin-top:21px; }
  .local-time { bottom:16px; padding:8px 12px; }
  .local-time .clock,.local-time .wx { font-size:12px; }
