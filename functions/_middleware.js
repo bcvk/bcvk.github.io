@@ -1,5 +1,5 @@
 import { siteLang } from './_lib/langs.js';
-// Runs only for "/" and /api/* (see site/_routes.json); static files never wake a Function.
+// The build adds HTML routes to site/_routes.json. Static assets bypass this function.
 // www.burak.pm is redirected by a Cloudflare Redirect Rule before it reaches Pages.
 const DUPLICATE_HOSTS = new Set(['www.burak.pm', 'burakpm.pages.dev']);
 const isDuplicate = (host) => DUPLICATE_HOSTS.has(host) || host.endsWith('.burakpm.pages.dev');
@@ -30,15 +30,22 @@ export async function onRequest({ request, next }) {
     }
     return out;
   }
-  if (url.pathname === '/') {
+  if (res.headers.get('Content-Type')?.startsWith('text/html')) {
+    const out = new Response(res.body, res);
+    // Cloudflare reads this nonce for its JS detection script after Pages responds.
+    // Keep the existing script allowlist and never share the nonce between requests.
+    const policy = out.headers.get('Content-Security-Policy');
+    if (policy?.includes('script-src ')) {
+      const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+      out.headers.set('Content-Security-Policy', policy.replace('script-src ', `script-src 'nonce-${nonce}' `));
+      out.headers.set('Cache-Control', 'private, no-store');
+      out.headers.delete('ETag');
+    }
     // The visitor's country rides along as a Server-Timing entry, which the page can read
     // without a cookie. boot.js uses it to pick the language on a first visit.
     const cc = request.cf && /^[A-Z]{2}$/.test(String(request.cf.country)) ? request.cf.country : '';
-    if (cc) {
-      const out = new Response(res.body, res);
-      out.headers.append('Server-Timing', `cc;desc="${cc}"`);
-      return out;
-    }
+    if (url.pathname === '/' && cc) out.headers.append('Server-Timing', `cc;desc="${cc}"`);
+    return out;
   }
   return res;
 }

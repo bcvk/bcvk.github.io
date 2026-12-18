@@ -73,6 +73,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
 const write = (rel, text) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
 const exists = (rel) => fs.existsSync(path.join(OUT, rel));
+// Give each HTML response a fresh CSP nonce without invoking Functions for static assets.
+const routes = JSON.parse(fs.readFileSync(path.join(SRC, '_routes.json'), 'utf8'));
+routes.include.push('/admin', '/privacy', '/404');
+for (const {code} of LANGS) {
+  if (code !== 'en') routes.include.push(homePath(code));
+  routes.include.push(listPath(code), listPath(code) + '/*');
+}
+write('_routes.json', JSON.stringify(routes, null, 2));
 const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
 
 function lastmod(...files) {

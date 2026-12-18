@@ -1,4 +1,5 @@
+Contact: mailto:hello@burak.pm
 Contact: https://burak.pm/#contact
-Expires: 2027-12-31T23:59:00.000Z
+Expires: 2027-12-01T00:00:00Z
 Preferred-Languages: tr, en
 Canonical: https://burak.pm/.well-known/security.txt
