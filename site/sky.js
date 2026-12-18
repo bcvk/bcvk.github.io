@@ -149,27 +149,49 @@
       const dx=e.clientX-first.x, dy=e.clientY-first.y;
       const length=Math.hypot(dx,dy), speed=length/Math.max(16,e.timeStamp-first.t);
       if (length<10 || speed<.38) return null;
-
+      const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
+      return flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
+    }
+    function flightPlan(vx,vy,rangeLimit) {
       const matrix=svg.getScreenCTM();
       const center=new DOMPoint(lastPoint.x,lastPoint.y).matrixTransform(matrix);
       const rect=handle.getBoundingClientRect();
       const margin=Math.max(rect.width,rect.height)*.54;
-      const vx=dx/length, vy=dy/length;
       const room=(c,v,low,high)=>Math.abs(v)<.001 ? Infinity : ((v>0?high:low)-c)/v;
-      const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
-      const range=Math.min(maxRange*(1-Math.exp(-1.1*(speed-.32))),
+      const range=Math.min(rangeLimit,
         room(center.x,vx,margin,root.clientWidth-margin),
         room(center.y,vy,margin,innerHeight-margin));
       if (range<8) return null;
       const tip=new DOMPoint(center.x+vx*range,center.y+vy*range).matrixTransform(matrix.inverse());
       return {tip, duration:210+Math.min(260,range*1.6)};
     }
+    function deflect(vx,vy,speed,lever) {
+      if (drag || reduced.matches) return false;
+      const strength = 1-Math.exp(-speed*.95);
+      const range = Math.min(190,innerWidth*.32)*strength;
+      // Bank along the navigation bar instead of flying behind its links.
+      const roomAbove = Math.max(0,button.getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom + 8);
+      if (-vy*range > roomAbove) {
+        vy = -roomAbove/range;
+        vx = (Math.sign(vx) || (rtl ? -1 : 1)) * Math.sqrt(1-vy*vy);
+      }
+      const launch = flightPlan(vx,vy,range);
+      if (!launch) return false;
+      cancelAnimationFrame(frame);
+      button.classList.remove('landed');
+      button.classList.add('loose');
+      button.style.opacity=1;
+      // An off-centre strike twists the wing more than a direct hit.
+      const roll = (rtl ? -1 : 1) * (lever < 0 ? -1 : 1) * (28 + 74*Math.abs(lever));
+      coast({...launch,roll:roll*strength});
+      return true;
+    }
     function finishReturn() {
       clearLine();
       if(position>.998) settle();
       else travel(1);
     }
-    function coast({tip,duration}, impact) {
+    function coast({tip,duration,roll=0}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
       const end=nearest(tip), goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
@@ -185,14 +207,15 @@
         const t=clamp(ms/duration), u=1-(1-t)**2;
         const v=smooth(clamp((ms-duration*.66)/homeTime));
         const x=p.x+dx*u, y=p.y+dy*u;
-        const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17);
+        const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17)*(roll ? -1 : 1);
         position=initial+(end-initial)*smooth(t);
         trail.style.strokeDashoffset=total*(1-position);
         const next = {x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift};
         // The return curve blends into the throw. Stop checking for contact
         // as soon as the plane turns back, even if it crosses the name again.
         if (t >= 1 || (next.x-lastPoint.x)*dx + (next.y-lastPoint.y)*dy < 0) impact = null;
-        guide(next,bank+(out-bank)*smooth(clamp(ms/155))+landing*v,1-v);
+        const wobble = roll*Math.sin(ms/82)*Math.exp(-ms/330)*(1-v);
+        guide(next,bank+(out-bank)*smooth(clamp(ms/155))+landing*v+wobble,1-v);
         impact?.(now);
         if(v<1) frame=requestAnimationFrame(step);
         else finishReturn();
@@ -269,17 +292,17 @@
     reduced.addEventListener('change',()=>{if (!drag) settle();});
     if (arrive && !reduced.matches) { position=0; travel(1,true); }
     else settle();
-    return replay;
+    return {replay,deflect};
   }
 
   const beginNameImpacts = playName();
-  const rewind = paperFlight(plane,route,mask,(point,angle,lift) => {
+  const airmail = paperFlight(plane,route,mask,(point,angle,lift) => {
     plane.style.left=point.x/3.6+'%';
     plane.style.top=point.y/1.1+'%';
     plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
     plane.style.setProperty('--fold',1+lift*.12);
   },true,beginNameImpacts);
-  $('.route-hit').addEventListener('click',rewind);
+  $('.route-hit').addEventListener('click',airmail.replay);
 
   const glider = $('.post-plane');
   paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift) => {
@@ -392,11 +415,20 @@
         }
       }
       if (planeRadius) return sweep;
+      let hitPlane = false, previous = wing.getScreenCTM();
       return (x0,y0,x1,y1,speed) => {
         const dx = x1-x0, dy = y1-y0;
-        if (x0 >= 0 && dx >= 0) return;
         const box = button.getBoundingClientRect();
-        sweep([{x:box.left+originX+x0,y:box.top+originY+y0,dx,dy}],dx,dy,speed);
+        const x = box.left+originX+x0, y = box.top+originY+y0;
+        if (!hitPlane && !reduced.matches) {
+          const current = wing.getScreenCTM();
+          if (previous && current && speed >= .15) {
+            hitPlane = strikePlane(previous,current,x,y,dx,dy,radius,speed);
+          }
+          previous = current;
+        }
+        if (x0 >= 0 && dx >= 0) return;
+        sweep([{x,y,dx,dy}],dx,dy,speed);
       };
     }
 
@@ -516,8 +548,14 @@
       dot.classList.remove('held');
       dot.style.translate = '';
       if (reduced.matches || !suppressClick) return;
-      const glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
+      let glide = e.type === 'pointerup' && e.timeStamp-d.time < 90
         ? Math.min(146, button.offsetHeight * 3.2 / Math.max(.1,Math.hypot(d.vx,d.vy))) : 0;
+      // Shorten a throw at the edge without changing the direction of aim.
+      if (d.vx) glide = Math.min(glide, ((d.vx>0 ? d.right : d.left)-d.x)/d.vx);
+      if (d.vy) {
+        const top = Math.min(d.y,d.top + $('.topbar').getBoundingClientRect().bottom);
+        glide = Math.min(glide, ((d.vy>0 ? d.bottom : top)-d.y)/d.vy);
+      }
       const x = limit(d.x+d.vx*glide,d.left,d.right), y = limit(d.y+d.vy*glide,d.top,d.bottom);
       const flight = Math.hypot(x-d.x,y-d.y);
       const frames = [{ translate:`${d.x}px ${d.y}px`, easing:'ease-out' }];
@@ -534,15 +572,38 @@
     });
     // Trace both wings in SVG coordinates, including the nose and tail.
     // getScreenCTM accounts for the plane's bank, scale and RTL mirroring.
-    const wing = plane.querySelector('path');
+    const wings = [plane.querySelector('path'), plane.querySelector('path:nth-of-type(3)')];
+    const wing = wings[0];
     const view = wing.ownerSVGElement.viewBox.baseVal;
     const pivot = new DOMPoint(view.x + view.width/2, view.y + view.height/2);
     let outline;
-    return function beginPlaneThrow(time) {
-      outline ||= [wing, plane.querySelector('path:nth-of-type(3)')].flatMap(path => {
+    function wingOutline() {
+      return outline ||= wings.flatMap(path => {
         const length = path.getTotalLength(), count = Math.ceil(length / 7);
         return Array.from({length:count},(_,i) => path.getPointAtLength(length*i/count));
       });
+    }
+    // Sweep the dot in the plane's own coordinates, even when it is moving.
+    function strikePlane(previous,current,x,y,dx,dy,radius,speed) {
+      const distance = Math.hypot(dx,dy);
+      if (distance < .25) return false;
+      const a = new DOMPoint(x,y).matrixTransform(previous.inverse());
+      const b = new DOMPoint(x+dx,y+dy).matrixTransform(current.inverse());
+      const r = radius/Math.hypot(current.a,current.b) + 1;
+      if (Math.min(a.x,b.x)>view.width+r || Math.max(a.x,b.x)<-r ||
+          Math.min(a.y,b.y)>view.height+r || Math.max(a.y,b.y)<-r) return false;
+      const ux=b.x-a.x, uy=b.y-a.y, length2=ux*ux+uy*uy;
+      const touches = point => {
+        const t = clamp(((point.x-a.x)*ux+(point.y-a.y)*uy)/(length2 || 1));
+        return Math.hypot(a.x+t*ux-point.x,a.y+t*uy-point.y) <= r;
+      };
+      if (!wingOutline().some(touches) && !wings.some(path=>path.isPointInFill(b))) return false;
+      const center = pivot.matrixTransform(current);
+      const vx = dx/distance, vy = dy/distance;
+      const offset = ((x-center.x)*vy - (y-center.y)*vx) / (plane.offsetWidth*.5);
+      return airmail.deflect(vx,vy,speed,limit(offset,-1,1));
+    }
+    return function beginPlaneThrow(time) {
       let previous = wing.getScreenCTM(), sweep;
       return now => {
         const current = wing.getScreenCTM();
@@ -555,7 +616,7 @@
         if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
             Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {
           sweep ||= makeImpacts(5*Math.hypot(current.a,current.b));
-          const segments = outline.map(p => {
+          const segments = wingOutline().map(p => {
             const a = p.matrixTransform(previous), b = p.matrixTransform(current);
             return {x:a.x,y:a.y,dx:b.x-a.x,dy:b.y-a.y};
           });
