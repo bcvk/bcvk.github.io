@@ -38,7 +38,7 @@
 .orb:is(:hover,:focus-visible)::after { inset:-5%; border:1px dashed var(--ink); opacity:.55; }
 .flight { position:absolute; top:max(84px,6.3vw); left:32%; width:min(29vw,490px); aspect-ratio:36/11; pointer-events:none; direction:ltr; }
 [dir=rtl] .flight { left:auto; right:43%; }
-.route { display:block; width:100%; height:100%; opacity:.66; mask-image:linear-gradient(90deg,transparent,black 36%); }
+.route { display:block; width:100%; height:100%; opacity:.66; mask-image:linear-gradient(90deg,transparent,black 25%); }
 .airmail, .post-plane { touch-action:none; cursor:grab; }
 .airmail, .post-flight { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .airmail.held, .post-flight.held, .post-flight.held .post-plane { cursor:grabbing; }

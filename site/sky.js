@@ -75,7 +75,7 @@
       target=to;
       const start = performance.now() + (intro ? 380 : 0);
       const from = position;
-      const duration = intro ? 3050 : 220 + (to < from ? 900 : (arrive ? 1920 : 1170)) * Math.abs(to - from);
+      const duration = intro ? 3800 : 220 + (to < from ? 900 : (arrive ? 2660 : 1170)) * Math.abs(to - from);
       function tick(now) {
         if (reduced.matches) { settle(); return; }
         const t=clamp((now-start)/duration);
