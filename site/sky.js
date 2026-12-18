@@ -153,7 +153,7 @@
       const plan=flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
       if (!heroFlight) return plan;
       // Even a throw against the viewport edge should retrace both initials.
-      return {...(plan || {tip:lastPoint,duration:0}), retrace:true};
+      return plan || {tip:lastPoint,duration:0};
     }
     function flightPlan(vx,vy,rangeLimit) {
       const matrix=svg.getScreenCTM();
@@ -198,10 +198,11 @@
       if(position>.998) settle();
       else travel(1);
     }
-    function coast({tip,duration,roll=0,retrace=false}, impact) {
+    function coast({tip,duration,roll=0}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
+      // Both throws and dot impacts send the hero plane back before the B.
       // On narrow screens skip just the faded lead-in to keep the wing on screen.
-      const end=retrace ? (svg.getBoundingClientRect().left < handle.offsetWidth/2 ? .06 : 0) : nearest(tip);
+      const end=heroFlight ? (svg.getBoundingClientRect().left < handle.offsetWidth/2 ? .06 : 0) : nearest(tip);
       const goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
       const headingOut=duration ? Math.atan2(dy,dx)*180/Math.PI : lastAngle;
@@ -209,7 +210,7 @@
       const bank=lastAngle, out=bank+turn(bank,headingOut);
       const homeDistance=Math.hypot(goal.x-tip.x,goal.y-tip.y);
       // Face the start on the long leg back, then bank into the first stroke.
-      const back=retrace && homeDistance>50 ? turn(out,Math.atan2(goal.y-tip.y,goal.x-tip.x)*180/Math.PI) : 0;
+      const back=heroFlight && homeDistance>50 ? turn(out,Math.atan2(goal.y-tip.y,goal.x-tip.x)*180/Math.PI) : 0;
       const landing=turn(out+back,heading(end*total));
       const homeTime=420+Math.min(450,homeDistance*1.1);
       const smooth=t=>t*t*(3-2*t);
@@ -220,7 +221,7 @@
         const home=clamp((ms-duration*.66)/homeTime), v=smooth(home);
         const x=p.x+dx*u, y=p.y+dy*u;
         const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17)*(roll ? -1 : 1);
-        position=initial+(end-initial)*(retrace ? v : smooth(t));
+        position=initial+(end-initial)*(heroFlight ? v : smooth(t));
         trail.style.strokeDashoffset=total*(1-position);
         const next = {x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift};
         // The return curve blends into the throw. Stop checking for contact
