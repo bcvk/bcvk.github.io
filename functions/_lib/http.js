@@ -23,13 +23,36 @@ export function badOrigin(request) {
 
 export const isJson = (request) => /^application\/json\s*(;|$)/i.test(request.headers.get('Content-Type') || '');
 
-// Reads a JSON body of at most `max` bytes. Returns an object or null.
-export async function readJson(request, max = 16_000) {
-  const len = Number(request.headers.get('Content-Length') || 0);
-  if (len > max) return null;
+// Content-Length can be absent. Bound the actual bytes before decoding UTF-8.
+export async function readText(request, max) {
+  if (!request.body || Number(request.headers.get('Content-Length')) > max) return null;
+  const reader = request.body.getReader();
   try {
-    const text = await request.text();
-    if (text.length > max) return null;
+    const buf = new Uint8Array(max);
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > max - size) {
+        reader.cancel().catch(() => {});
+        return null;
+      }
+      buf.set(value, size);
+      size += value.byteLength;
+    }
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(0, size));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function readJson(request, max = 16_000) {
+  if (!isJson(request)) return null;
+  const text = await readText(request, max);
+  if (!text) return null;
+  try {
     const d = JSON.parse(text);
     return d && typeof d === 'object' && !Array.isArray(d) ? d : null;
   } catch {
@@ -53,7 +76,12 @@ export async function cached(ctx, key, ttl, make, { any = false } = {}) {
   const cache = caches.default;
   const req = new Request(SITE + key);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  if (hit) {
+    // The TTL belongs to the internal cache. Keep the same browser policy on hits and misses.
+    const out = new Response(hit.body, hit);
+    out.headers.set('Cache-Control', 'no-store');
+    return out;
+  }
   const res = await make();
   if (res.status === 200 || any) {
     const copy = new Response(res.clone().body, res);

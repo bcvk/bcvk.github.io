@@ -66,6 +66,13 @@
     lang = p === 'tr' ? 'tr' : 'en';
     root.setAttribute('lang', lang);
   }
+  // Fetch only the active theme's skyline, before CSS discovers the background.
+  if (document.currentScript && document.currentScript.hasAttribute('data-home')) {
+    var art = document.createElement('link');
+    art.rel = 'preload'; art.as = 'image'; art.fetchPriority = 'high';
+    art.href = '/assets/art/ankara-' + (theme === 'dark' ? 'night' : 'day') + '.webp';
+    document.head.appendChild(art);
+  }
   // Turkish and Polish letters live in the latin-ext font files, so fetch them early.
   if (lang === 'tr' || lang === 'pl') {
     ['bricolage-grotesque-latin-ext-standard-normal', 'schibsted-grotesk-latin-ext-wght-normal'].forEach(function (f) {

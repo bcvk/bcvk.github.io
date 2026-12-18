@@ -5,7 +5,7 @@
 // links cannot use it up. A valid token sets a signed, HttpOnly session cookie for 7 days.
 // "Sign out everywhere" bumps an epoch stored in D1, which invalidates every cookie.
 // Every write needs a same origin POST with a JSON body.
-import { json, badOrigin, readJson, esc, isJson, SITE } from '../../_lib/http.js';
+import { json, badOrigin, readJson, readText, esc, isJson, SITE } from '../../_lib/http.js';
 import { hmac, sha256, randomToken, same, visitorKey } from '../../_lib/crypto.js';
 import { verifyTurnstile } from '../../_lib/turnstile.js';
 import { getSetting, setSetting, delSetting, setSecret, maintain } from '../../_lib/store.js';
@@ -39,9 +39,9 @@ async function makeSession(env) {
 async function session(env, request) {
   if (!env.ADMIN_SESSION_KEY) return null;
   const raw = cookieOf(request, COOKIE);
-  if (!raw) return null;
+  if (!raw || !/^\d{13}\.[A-Za-z0-9_-]{16}\.[a-f0-9]{64}$/.test(raw)) return null;
   const [exp, nonce, sig] = raw.split('.');
-  if (!exp || !nonce || !sig || Number(exp) < Date.now()) return null;
+  if (Number(exp) <= Date.now()) return null;
   const want = await hmac(env.ADMIN_SESSION_KEY, `${exp}.${nonce}.${await epoch(env)}`);
   return same(sig, want) ? { exp: Number(exp) } : null;
 }
@@ -91,9 +91,12 @@ async function login(env, request) {
   return sent ? json({ ok: true }) : json({ ok: false, error: 'send' }, 502);
 }
 
+const validLink = (t) => /^[A-Za-z0-9_-]{43}$/.test(t);
+const invalidLink = () => page('Bağlantı geçersiz', '<p>Bu bağlantı hatalı görünüyor. <a href="/admin">Yeni bağlantı iste</a>.</p>', 400);
+
 async function verifyPage(env, request) {
   const t = new URL(request.url).searchParams.get('t') || '';
-  if (!/^[A-Za-z0-9_-]{43}$/.test(t)) return page('Bağlantı geçersiz', '<p>Bu bağlantı hatalı görünüyor. <a href="/admin">Yeni bağlantı iste</a>.</p>', 400);
+  if (!validLink(t)) return invalidLink();
   return page('Girişi onayla', `<p>Yönetim paneline bu cihazdan giriş yapmak için aşağıdaki düğmeye bas.</p>
 <form method="post" action="/api/admin/verify"><input type="hidden" name="t" value="${esc(t)}"><button class="btn btn--solid" type="submit">Giriş yap</button></form>`);
 }
@@ -102,13 +105,15 @@ async function verifyPost(env, request) {
   // The one-time token from the mail is the real proof here. Some browsers send "Origin: null" for this
   // form (privacy settings, pages opened from a mail app), so only a named foreign site is refused.
   const origin = request.headers.get('Origin');
-  if (origin && origin !== 'null' && !/^https:\/\/([a-z0-9-]+\.)*(burak\.pm|burakpm\.pages\.dev)$/.test(origin) && badOrigin(request)) {
+  if (origin !== 'null' && badOrigin(request)) {
     await logSecurity(env, request, 'origin', 'admin', origin);
     return page('Giriş reddedildi', '<p>Bu istek başka bir siteden geldi.</p>', 403);
   }
   if (!env.ADMIN_SESSION_KEY) return page('Panel kapalı', '<p>Yönetim anahtarı tanımlı değil.</p>', 503);
-  const form = await request.formData().catch(() => null);
-  const t = form ? String(form.get('t') || '') : '';
+  if (!/^application\/x-www-form-urlencoded\s*(;|$)/i.test(request.headers.get('Content-Type') || '')) return invalidLink();
+  const form = new URLSearchParams(await readText(request, 512) || '');
+  const t = form.get('t');
+  if (!validLink(t) || form.getAll('t').length !== 1) return invalidLink();
   const now = Date.now();
   const r = await env.DB.prepare('UPDATE admin_links SET used_at = ?1 WHERE h = ?2 AND used_at IS NULL AND expires_at > ?1')
     .bind(now, await sha256(t)).run();
@@ -353,7 +358,8 @@ export async function onRequest(ctx) {
 
   if (method !== 'POST') return json({ ok: false, error: 'method' }, 405);
   if (badOrigin(request) || !isJson(request)) return json({ ok: false, error: 'origin' }, 403);
-  const d = (await readJson(request, 4000)) || {};
+  const d = await readJson(request, 4000);
+  if (!d) return json({ ok: false, error: 'bad_request' }, 400);
   const id = Number.isInteger(d.id) ? d.id : null;
 
   switch (route) {

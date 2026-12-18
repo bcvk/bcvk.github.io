@@ -5,6 +5,24 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const root = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Enter once per visible stretch, even if scroll and tab visibility change together.
+  function whileVisible(el, start, rootMargin = '0px') {
+    if (!el) return;
+    let near = false, stop = null;
+    function sync() {
+      if (near && !document.hidden) {
+        if (!stop) stop = start();
+      } else if (stop) {
+        stop();
+        stop = null;
+      }
+    }
+    new IntersectionObserver((entries) => {
+      near = entries[entries.length - 1].isIntersecting;
+      sync();
+    }, { rootMargin }).observe(el);
+    document.addEventListener('visibilitychange', sync);
+  }
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
@@ -276,7 +294,7 @@
       this.c = canvas; this.x = canvas.getContext('2d');
       this.items = []; this.bursts = []; this.floats = []; this.laneCount = [0, 0, 0, 0]; this.mouse = { x: -999, y: -999 };
       this.stats = { you: 0, team: 0, waitSum: 0, done: 0, inSla: 0, csat: 0 };
-      this.seen = {}; this.spawnT = 0; this.paused = false; this.visible = true; this.traffic = 'normal';
+      this.seen = {}; this.spawnT = 0; this.paused = false; this.traffic = 'normal';
       this.agents = [0, 1, 2, 3].map(() => ({ busy: null, until: 0, start: 0, pulse: 0 }));
       this.last = performance.now(); this.hover = null; this.clock = 0;
       this.tip = $('[data-tip]');
@@ -289,11 +307,19 @@
         const hit = this.hit(e.clientX - r.left, e.clientY - r.top, e.pointerType === 'touch' ? 14 : 3);
         if (hit) this.resolve(hit, 'you');
       });
-      new IntersectionObserver(([en]) => { this.visible = en.isIntersecting; }, { threshold: 0 }).observe($('.board'));
       const seed = this.w < 480 ? 4 : 7;
       for (let i = 0; i < seed; i++) this.spawn(-60 + this.w * 0.62 * (i / seed), true);
-      this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
-      this.mixTimer = setInterval(() => this.renderMix(), 1500);
+      this.loop = this.loop.bind(this);
+      whileVisible($('.board'), () => {
+        this.last = performance.now();
+        this.refreshAt = 0;
+        this.loop(this.last);
+        return () => {
+          cancelAnimationFrame(this.frame);
+          clearTimeout(this.deskTimer);
+          this.showTip(null);
+        };
+      });
     }
     readColors() {
       const cs = getComputedStyle(root);
@@ -348,6 +374,7 @@
       it.y = best;
       if (bestGap < it.h && x0 === undefined) { const row = this.items.filter((o) => o.lane === null && Math.abs(o.y - best) < it.h); if (row.length) it.x = Math.min(it.x, Math.min(...row.map((o) => o.x)) - it.w - 8); }
       this.seen[m.l] = (this.seen[m.l] || 0) + 1;
+      this.mixDirty = true;
       this.items.push(it);
     }
     wait(it) { return (it.doneAt !== undefined ? it.doneAt : this.clock) - it.born; }
@@ -384,13 +411,17 @@
     toggle(force) { this.paused = force !== undefined ? force : !this.paused; return this.paused; }
     setTraffic(k) { this.traffic = k; this.spawnT = Math.min(this.spawnT, 0.3); }
     loop(now) {
-      const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-      if (this.visible && !document.hidden) {
-        if (!this.paused) this.update(dt, now);
-        if (flowMode) this.draw(now);
-        else if (!this.refreshAt || now >= this.refreshAt) { refreshDesk(this); this.refreshAt=now+250; }
+      const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); this.last = now;
+      if (!this.paused) this.update(dt, now);
+      if (this.mixDirty) this.renderMix();
+      if (flowMode) {
+        this.draw(now);
+        this.frame = requestAnimationFrame(this.loop);
+      } else {
+        // The inbox has no animated canvas. Advance the model independently of the display refresh rate.
+        if (now >= this.refreshAt) { refreshDesk(this); this.refreshAt = now + 250; }
+        this.deskTimer = setTimeout(() => this.loop(performance.now()), 40);
       }
-      requestAnimationFrame(this.loop);
     }
     update(dt, now) {
       const slow = reduced.matches ? 0.4 : 1;
@@ -406,22 +437,23 @@
         ag.pulse = Math.max(0, ag.pulse - dt * 2);
       });
       // lane queues: order by arrival at the router, head sits next to its agent
-      this.tails = [];
+      const lanes = [[], [], [], []];
+      for (const it of open) if (it.lane !== null) lanes[it.lane].push(it);
+      const tails = [];
       for (let li = 0; li < 4; li++) {
-        const lane = open.filter((it) => it.lane === li).sort((a, b) => a.routedAt - b.routedAt);
+        const lane = lanes[li].sort((a, b) => a.routedAt - b.routedAt);
+        this.laneCount[li] = lane.length;
         let edge = this.agentX - 22;
-        this.tails[li] = () => edge;
         lane.forEach((it, k) => {
           it.targetX = edge - it.w;
           edge = it.targetX - 8;
-          this.tails[li] = ((e) => () => e)(edge);
           if (k === 0) {
             const ag = this.agents[li];
             if (!ag.busy && it.x >= it.targetX - 2) { ag.busy = it; ag.start = this.clock; ag.until = this.clock + (1.4 + Math.random() * 1.8) * (it.m.p === 3 ? 1.25 : 1) * (this.traffic === 'busy' ? 1.15 : 1); }
           }
         });
+        tails[li] = edge;
       }
-      this.laneCount = [0, 1, 2, 3].map((li) => open.filter((it) => it.lane === li).length);
       this.trendT = (this.trendT || 0) - dt;
       if (this.trendT <= 0 && this.stats.done) { this.trendT = 1.5; pushTrend(Math.round((this.stats.inSla / this.stats.done) * 100)); }
       for (const f of this.floats) { f.y -= dt * 34; f.life -= dt * 1.2; }
@@ -440,8 +472,8 @@
               if (Math.abs(o.y - it.y) < it.h + 4 && it.x + it.w + 8 > o.x) it.x = Math.min(it.x, o.x - it.w - 8);
             }
             if (it.x + it.w * 0.5 >= this.split) {
-              const room = this.tails[it.m.i]() - it.w > this.split + 14;
-              if (room) { it.lane = it.m.i; it.routedAt = this.clock; this.tails[it.m.i] = ((e) => () => e)(this.tails[it.m.i]() - it.w - 8); }
+              const room = tails[it.m.i] - it.w > this.split + 14;
+              if (room) { it.lane = it.m.i; it.routedAt = this.clock; tails[it.m.i] -= it.w + 8; }
               else it.x = this.split - it.w * 0.5 - 2;
             }
           } else {
@@ -462,9 +494,11 @@
       this.items = this.items.filter((i) => i.state !== 'gone');
       for (const b of this.bursts) { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.93; b.vy *= 0.93; b.life -= dt * 1.6; }
       this.bursts = this.bursts.filter((b) => b.life > 0);
-      stat('waiting', open.length);
-      this.c.style.cursor = this.hover ? 'pointer' : 'default';
-      if (this.mouseType !== 'touch') this.showTip(this.hover);
+      if (flowMode) {
+        stat('waiting', open.length);
+        this.c.style.cursor = this.hover ? 'pointer' : 'default';
+        if (this.mouseType !== 'touch') this.showTip(this.hover);
+      }
     }
     showTip(it) {
       const tip = this.tip; if (!tip) return;
@@ -488,6 +522,7 @@
       tip.style.transform = `translate(${left}px, ${top}px)`;
     }
     renderMix() {
+      this.mixDirty = false;
       const bar = $('[data-mix]'), leg = $('[data-mix-legend]'); if (!bar || !this.col) return;
       const total = Object.values(this.seen).reduce((a, b) => a + b, 0) || 1;
       const sorted = Object.entries(this.seen).sort((a, b) => b[1] - a[1]);
@@ -757,16 +792,16 @@
 
   /* ------------------------------------------------------- greetings card */
   let greetI = 0;
-  setInterval(() => {
+  function rotateGreeting() {
     if (reduced.matches) return;
     const el = $('[data-greet]'); const list = t('greet');
     el.classList.add('out');
     setTimeout(() => { greetI = (greetI + 1) % list.length; el.textContent = list[greetI]; el.classList.remove('out'); }, 350);
-  }, 2600);
+  }
 
 
   /* --------------------------------------------------------- now playing */
-  const np = { data: null, el: $('[data-np]') };
+  const np = { data: null, el: $('[data-np]'), active: false, loading: false, next: 0 };
   const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function ago(iso) {
     const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000), a = t('np.ago');
@@ -775,36 +810,57 @@
     if (m < 1440) return a[2].replace('{n}', Math.round(m / 60));
     return a[3].replace('{n}', Math.round(m / 1440));
   }
-  function renderNp() {
+  function renderNp(fresh = false) {
     const d = np.data, el = np.el; if (!el || !d) return;
-    el.hidden = false; el.href = d.url;
-    el.classList.toggle('is-playing', !!d.playing);
-    const art = $('[data-np-art]'); if (d.art && art.src !== d.art) art.src = d.art;
-    $('[data-np-title]').textContent = d.title;
-    $('[data-np-artist]').textContent = d.artist;
+    if (fresh) {
+      el.hidden = false; el.href = d.url;
+      el.classList.toggle('is-playing', !!d.playing);
+      const art = $('[data-np-art]'); if (d.art && art.src !== d.art) art.src = d.art;
+      $('[data-np-title]').textContent = d.title;
+      $('[data-np-artist]').textContent = d.artist;
+    }
     if (d.playing) {
       const pos = Math.min(d.duration_ms, d.progress_ms + (Date.now() - d.localAt));
-      $('[data-np-status]').textContent = t('np.now');
+      if (fresh) $('[data-np-status]').textContent = t('np.now');
       $('[data-np-bar]').style.width = (pos / d.duration_ms) * 100 + '%';
       $('[data-np-time]').textContent = mmss(pos) + ' / ' + mmss(d.duration_ms);
-      if (pos >= d.duration_ms) loadNp();
-    } else {
+    } else if (fresh) {
       $('[data-np-status]').textContent = t('np.last') + ', ' + ago(d.played_at);
     }
-    el.setAttribute('aria-label', `${$('[data-np-status]').textContent}: ${d.title}, ${d.artist}`);
+    if (fresh) el.setAttribute('aria-label', `${$('[data-np-status]').textContent}: ${d.title}, ${d.artist}`);
   }
   async function loadNp() {
-    if (document.hidden) return;
+    if (!np.active || document.hidden || np.loading || Date.now() < np.next) return;
+    np.loading = true;
+    np.next = Date.now() + 30000;
     try {
       const r = await fetch('/api/now-playing', { headers: { Accept: 'application/json' } });
       if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return;
       const d = await r.json();
       if (!d.ok) return;
-      d.localAt = Date.now(); np.data = d; renderNp();
+      d.localAt = Date.now();
+      np.data = d;
+      // Avoid a request on every tick when the edge still serves the finished track.
+      if (d.playing) np.next = d.localAt + Math.max(15000, Math.min(30000, d.duration_ms - d.progress_ms));
+      if (np.active) renderNp(true);
     } catch (e) { /* the card simply stays hidden */ }
+    finally { np.loading = false; }
   }
-  loadNp(); setInterval(loadNp, 30000); setInterval(renderNp, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadNp(); });
+  whileVisible($('#now'), () => {
+    np.active = true;
+    renderNp(true);
+    loadNp();
+    const greeting = setInterval(rotateGreeting, 2600);
+    const timer = setInterval(() => {
+      if (np.data?.playing) renderNp();
+      if (Date.now() >= np.next) loadNp();
+    }, 1000);
+    return () => {
+      np.active = false;
+      clearInterval(greeting);
+      clearInterval(timer);
+    };
+  }, '400px 0px');
 
 
 

@@ -184,7 +184,7 @@ ${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alt
 <link rel="stylesheet" href="/styles.css?v=1">
 <link rel="stylesheet" href="/ankara.css?v=1">
 ${type === 'profile' ? '<link rel="stylesheet" href="/motion.css?v=1"><link rel="stylesheet" href="/studio.css?v=1">' : ''}
-<script src="/boot.js?v=1"></script>
+<script src="/boot.js?v=1"${type === 'profile' ? ' data-home' : ''}></script>
 <script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
 const htmlOpen = (lang) => `<!doctype html>
@@ -379,7 +379,7 @@ ${footer(lang)}`;
 function cards(lang) {
   return projects(lang).map((p, i) => `<a class="card card--${p.size}${p.tone ? ' card--' + p.tone : ''}" href="${projectPath(p, lang)}" data-cats="${p.cats.join(' ')}" data-ev="project-${p.id}" style="--d:${i}">
         <span class="card__spot"></span>
-        <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.art || p.id}.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="card__art" aria-hidden="true"><img src="/assets/art/${p.video ? p.id + '-poster.jpg' : (p.art || p.id) + '.webp'}" alt="" loading="lazy" decoding="async"></span>
         <span class="card__text"><h3>${esc(p.title)}</h3><p>${esc(p.blurb)}</p>
         <span class="card__foot"><span class="card__more">${esc(t(lang, 'card.more'))}</span>${p.noai ? `<span class="noai">${esc(t(lang, 'card.noai'))}</span>` : ''}</span></span></a>${p.id === 'minik' ? '\n      ' + appCard(lang) : ''}`).join('\n      ');
 }
