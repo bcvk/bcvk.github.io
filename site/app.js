@@ -1383,8 +1383,11 @@
   tick(); setInterval(tick, 15000);
   onScroll();
   const start = () => {
-    queue = new Queue($('.board__canvas'));
-    syncPauseLabel();
+    // Measuring multilingual tickets can request extra fonts. Prepare them just before the demo.
+    lazyWhenNear($('.board'), () => {
+      queue = new Queue($('.board__canvas'));
+      syncPauseLabel();
+    });
     requestAnimationFrame(() => $('.hero').classList.add('is-ready'));
   };
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]).then(start); else start();

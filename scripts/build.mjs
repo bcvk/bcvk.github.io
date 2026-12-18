@@ -99,6 +99,11 @@ function minifyJs(js) {
     .filter((line) => line !== '' && !/^\/\/(?![#@])/.test(line) && !/^\/\*[^]*\*\/$/.test(line))
     .join('\n') + '\n';
 }
+// The hero canvas and flight path depend on motion.css for their layout.
+// Ship home styles together so they arrive in order, without a partially styled hero.
+const homeStyles = ['styles.css', 'ankara.css', 'motion.css', 'studio.css'];
+fs.writeFileSync(path.join(OUT, 'home.css'),
+  homeStyles.map(file => fs.readFileSync(path.join(OUT, file), 'utf8')).join('\n'));
 const hashes = {};
 for (const f of fs.readdirSync(OUT)) {
   if (!/\.(js|css)$/.test(f)) continue;
@@ -116,7 +121,7 @@ const preload = files => files.map(file =>
   `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
 ).join(', ');
 const sharedHints = preload(['boot.js', 'styles.css', 'ankara.css']);
-const homeHints = sharedHints + ', ' + preload(['motion.css', 'studio.css']);
+const homeHints = preload(['boot.js', 'home.css']);
 const homeRoutes = new Set(LANGS.map(({ code }) => homePath(code)));
 const headerRules = publicRoutes.map(route =>
   `${route}\n  Cache-Control: public, max-age=0, must-revalidate\n  Link: ${homeRoutes.has(route) ? homeHints : sharedHints}\n`
@@ -185,9 +190,8 @@ ${LANGS.filter((x) => x.code !== lang).map((x) => `<meta property="og:locale:alt
 <link rel="manifest" href="/site.webmanifest">
 ${type === 'profile' ? '' : `<link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`}
-<link rel="stylesheet" href="/styles.css?v=1">
-<link rel="stylesheet" href="/ankara.css?v=1">
-${type === 'profile' ? '<link rel="stylesheet" href="/motion.css?v=1"><link rel="stylesheet" href="/studio.css?v=1">' : ''}
+${type === 'profile' ? '<link rel="stylesheet" href="/home.css?v=1">' :
+  '<link rel="stylesheet" href="/styles.css?v=1"><link rel="stylesheet" href="/ankara.css?v=1">'}
 <script type="application/ld+json">${safeJson({ '@context': 'https://schema.org', '@graph': ld })}</script>`;
 }
 const htmlOpen = (lang) => `<!doctype html>
