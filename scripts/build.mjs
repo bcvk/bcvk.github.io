@@ -193,7 +193,7 @@ function headTags({ lang, title, description, canonical, pathOf, image, type = '
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${SITE}${canonical}">
 ${alternatesFor(pathOf)}
-${leadImage ? `<link rel="preload" as="image" href="${leadImage}" fetchpriority="high">` : ''}
+${leadImage ? `<link rel="preload" as="image" ${leadImage} fetchpriority="high">` : ''}
 <script${type === 'profile' ? ' data-home' : ''}>${boot}</script>
 <meta name="theme-color" content="#ffebcc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101f34" media="(prefers-color-scheme: dark)">
@@ -296,19 +296,32 @@ function appLabels(lang) {
 
 const artSize = { dash: [1053, 540], chip: [623, 540], 'minik-screens': [769, 532], tamga: [1200, 437] };
 const imageFor = p => `/assets/art/${p.art || p.id}.webp`;
-const coverFor = p => p.video ? `/assets/art/${p.id}-poster.jpg` : imageFor(p);
-function projectImage(p, alt, lead) {
+const posterFor = p => `/assets/art/${p.id}-poster.jpg`;
+// Share the exact same candidates between preload and picture. Grid images
+// are contained within a 150px tall slot, so their painted width is capped.
+function projectSource(p, gridItem, preload = false) {
+  if (p.video) return preload ? `href="${gridItem ? imageFor(p) : posterFor(p)}"` : '';
+  const name = p.art || p.id;
+  const [w, h] = artSize[name];
+  const base = '/assets/art/' + name;
+  const sizes = gridItem ? `${Math.ceil(150 * w / h)}px` : '(max-width: 900px) calc(87vw - 110px), min(40vw, 500px)';
+  const prefix = preload ? 'image' : '';
+  return `type="image/avif" ${prefix}srcset="${base}-600.avif 600w, ${base}-${w}.avif ${w}w" ${prefix}sizes="${sizes}"`;
+}
+function projectImage(p, alt, lead, gridItem = false) {
   const [w, h] = artSize[p.art || p.id];
   const priority = lead ? 'loading="eager" fetchpriority="high"' : 'loading="lazy" fetchpriority="low"';
-  return `<img src="${imageFor(p)}" alt="${esc(alt)}" width="${w}" height="${h}" ${priority} decoding="async">`;
+  const img = `<img src="${imageFor(p)}" alt="${esc(alt)}" width="${w}" height="${h}" ${priority} decoding="async">`;
+  const source = projectSource(p, gridItem);
+  return source ? `<picture><source ${source}>${img}</picture>` : img;
 }
 const media = p => p.video
-  ? `<video width="1200" height="514" muted loop playsinline preload="none" poster="${coverFor(p)}" aria-label="${esc(p.title)}"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
+  ? `<video width="1200" height="514" muted loop playsinline preload="none" poster="${posterFor(p)}" aria-label="${esc(p.title)}"><source src="/assets/art/${p.id}.webm" type="video/webm"><source src="/assets/art/${p.id}.mp4" type="video/mp4"></video>`
   : projectImage(p, `${p.title}: ${p.blurb}`, true);
 
 function grid(list, lang, isIndex = false) {
   return `<ul class="pgrid">${list.map((p, i) => `
-  <li><a href="${projectPath(p, lang)}">${projectImage(p, p.title, isIndex && i === 0)}<span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
+  <li><a href="${projectPath(p, lang)}">${projectImage(p, p.title, isIndex && i === 0, true)}<span><b>${esc(p.title)}</b><span>${esc(p.blurb)}</span></span></a></li>`).join('')}
 </ul>`;
 }
 
@@ -338,7 +351,7 @@ function projectPage(i, lang) {
   const others = projects(lang).filter((x) => x.id !== p.id);
   return `${htmlOpen(lang)}
 <head>
-${headTags({ lang, title, description: p.blurb, canonical: url, pathOf, image: ogImage(p, lang), type: 'article', ld, leadImage: coverFor(p) })}
+${headTags({ lang, title, description: p.blurb, canonical: url, pathOf, image: ogImage(p, lang), type: 'article', ld, leadImage: projectSource(p, false, true) })}
 </head>
 <body class="pp-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
@@ -397,7 +410,7 @@ function listPage(lang) {
   ];
   return `${htmlOpen(lang)}
 <head>
-${headTags({ lang, title, description, canonical: url, pathOf: listPath, image: homeOg(lang), ld, leadImage: imageFor(list[0]) })}
+${headTags({ lang, title, description, canonical: url, pathOf: listPath, image: homeOg(lang), ld, leadImage: projectSource(list[0], true, true) })}
 </head>
 <body class="pi-page">
 <a class="skip" href="#main">${esc(t(lang, 'skip'))}</a>
