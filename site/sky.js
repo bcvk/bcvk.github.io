@@ -153,7 +153,12 @@
       const dx=e.clientX-first.x, dy=e.clientY-first.y;
       const length=Math.hypot(dx,dy), speed=length/Math.max(16,e.timeStamp-first.t);
       if (length<10 || speed<.38) return null;
-      const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
+      let maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
+      // Give an upward flick enough travel to cross the links below the heading.
+      if (!heroFlight && dy < -length*.35) {
+        const gap = e.clientY - contactTitle.getBoundingClientRect().top;
+        maxRange = Math.max(maxRange, Math.min(560, (gap+55)*length/-dy));
+      }
       const plan=flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
       // Even a throw against the viewport edge should retrace both initials.
       return plan || {tip:lastPoint,duration:0};
@@ -320,45 +325,14 @@
     return {replay,deflect};
   }
 
-  const beginNameImpacts = playName();
-  const airmail = paperFlight(plane,route,mask,(point,angle,lift) => {
-    plane.style.left=point.x/3.6+'%';
-    plane.style.top=point.y/1.1+'%';
-    plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
-    plane.style.setProperty('--fold',1+lift*.12);
-  },true,beginNameImpacts);
-  $('.route-hit').addEventListener('click',airmail.replay);
+  const limit = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  const glider = $('.post-plane');
-  paperFlight(mailFlight,route,$('#mailwake use'),(point,angle,lift,progress) => {
-    // Keep the smaller loops visible, then open the wings on final approach.
-    const routeSize = 1 - .48*clamp((1-progress)*10);
-    const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
-    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+size+') translate(-324 -47)');
-  });
-
-
-
-  // Typeset the two words once. Only the ink moves, never the surrounding text.
-  function playName() {
-    const button = $('.name-play'), dot = $('.name-dot');
-    if (!button || !dot || !button.animate) return;
-    const letters = [];
-    for (const word of button.querySelectorAll('span:not(.name-dot)')) {
-      const glyphs = Array.from(word.textContent, char => {
-        const el = document.createElement('i');
-        el.textContent = char;
-        return el;
-      });
-      word.replaceChildren(...glyphs);
-      letters.push(...glyphs);
-    }
-
-    const limit = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const center = el => el.parentElement.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
-    const dotCenter = () => dot.offsetLeft + dot.offsetWidth / 2;
+  function letterPhysics(letters) {
     const motion = new Map();
-    let drag, lastLetter, suppressClick = false;
+    reduced.addEventListener('change', () => {
+      for (const animation of motion.values()) animation.cancel();
+      motion.clear();
+    });
     function move(el, frames, duration, delay = 0) {
       motion.get(el)?.cancel();
       const animation = el.animate(frames, { duration, delay });
@@ -366,18 +340,24 @@
       animation.onfinish = () => { if (motion.get(el) === animation) motion.delete(el); };
     }
     function kick(el, x, y, angle, duration, delay = 0) {
-      const pose = k => `translate(${k*x}px,${k*y}px) rotate(${k*angle}deg)`;
+      // Keep inline letters in their original line, including joined scripts.
+      const style = getComputedStyle(el);
+      const inline = style.display === 'inline';
+      const pose = k => inline
+        ? {position:'relative',left:k*x+'px',top:k*y+'px'}
+        : {transform:`translate(${k*x}px,${k*y}px) rotate(${k*angle}deg)`};
+      const start = inline ? {position:'relative',left:(parseFloat(style.left)||0)+'px',top:(parseFloat(style.top)||0)+'px'} : {transform:style.transform};
       move(el, [
-        { transform:getComputedStyle(el).transform, easing:'cubic-bezier(.16,.74,.34,1)' },
-        { transform:pose(1), offset:.32, easing:'cubic-bezier(.54,0,.28,1)' },
-        { transform:pose(-.095), offset:.77, easing:'ease-out' },
-        { transform:'none' }
+        { ...start, easing:'cubic-bezier(.16,.74,.34,1)' },
+        { ...pose(1), offset:.32, easing:'cubic-bezier(.54,0,.28,1)' },
+        { ...pose(-.095), offset:.77, easing:'ease-out' },
+        pose(0)
       ], duration, delay);
     }
     // Pad the ink by the contact radius. Empty space around each letter
     // stays passable for both the dot and the plane.
-    function makeImpacts({planeRadius = 0, hitLetters = new Set(), deflected = false} = {}) {
-      const h = button.offsetHeight, cell = Math.ceil(h * 1.5);
+    function prepareInk(planeRadius,hitLetters,deflected = false) {
+      const h = letters[0].offsetHeight, cell = Math.ceil(h * 1.5);
       const sheet = document.createElement('canvas');
       sheet.width = cell * letters.length;
       sheet.height = cell;
@@ -392,7 +372,7 @@
       ink.lineJoin = 'round';
       const probe = document.createElement('b');
       probe.style.display = 'inline-block';
-      letters[0].parentElement.append(probe);
+      letters[0].before(probe);
       const baseline = probe.offsetTop - letters[0].offsetTop;
       probe.remove();
       letters.forEach((el,i) => {
@@ -402,11 +382,8 @@
         ink.fillText(el.textContent,px,py);
       });
       const mask = ink.getImageData(0,0,sheet.width,cell).data;
-      const originX = dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
-      const originY = baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
-
       // Test the whole distance between frames, including during fast throws.
-      function sweep(segments,dx,dy,speed) {
+      function sweep(segments,dx,dy,speed,gliderCenter) {
         const distance = Math.hypot(dx,dy);
         if (distance < .25 || (!deflected && speed < .15) || reduced.matches) return;
         const force = .35 + .65 * clamp(speed / 1.8);
@@ -432,7 +409,13 @@
           if (!hit) continue;
           hitLetters.add(el);
           const side = i%2 ? 1 : -1;
-          const along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
+          let along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
+          if (gliderCenter) {
+            // Fan letters out on their own side of the orange plane's flight line.
+            const lateral = ((cy-gliderCenter.y)*dx - (cx-gliderCenter.x)*dy) / distance;
+            across = limit(lateral / h, -.85, .85);
+            along = 1.15 - .5*Math.abs(across);
+          }
           const push = h*force/distance;
           const ax = (dx*along - dy*across) * push;
           const ay = (dy*along + dx*across) * push;
@@ -441,7 +424,115 @@
             side * (18 + 32*force), 680 + 290*force + 30*(i%3));
         }
       }
-      if (planeRadius) return sweep;
+      return {sweep, period, baseline, radius};
+    }
+    return {motion, move, kick, prepareInk};
+  }
+
+  function planeTracker(aircraft,button,prepareInk) {
+    // Trace both wings in SVG coordinates, including the nose and tail.
+    // getScreenCTM accounts for the plane's bank, scale and RTL mirroring.
+    const wings = Array.from(aircraft.querySelectorAll('path'));
+    const wing = wings[0];
+    const view = aircraft === plane ? wing.ownerSVGElement.viewBox.baseVal : aircraft.getBBox();
+    const pivot = new DOMPoint(view.x + view.width/2, view.y + view.height/2);
+    let outline;
+    function wingOutline() {
+      return outline ||= wings.flatMap(path => {
+        const length = path.getTotalLength(), count = Math.ceil(length / 7);
+        return Array.from({length:count},(_,i) => path.getPointAtLength(length*i/count));
+      });
+    }
+    function track(time,hitLetters = new Set(),onMove) {
+      let previous = wing.getScreenCTM(), sweep;
+      return now => {
+        const current = wing.getScreenCTM();
+        if (!current || !previous || reduced.matches) return;
+        const from = pivot.matrixTransform(previous), to = pivot.matrixTransform(current);
+        const dx = to.x-from.x, dy = to.y-from.y;
+        const distance = Math.hypot(dx,dy), speed = distance / Math.max(5,now-time);
+        const bounds = button.getBoundingClientRect();
+        if (distance >= .25 && speed >= .15) onMove?.(previous,current,dx,dy,speed,bounds);
+        const pad = Math.max(view.width,view.height)*Math.hypot(current.a,current.b) + bounds.height;
+        if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
+            Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {
+          sweep ||= prepareInk(5*Math.hypot(current.a,current.b),hitLetters).sweep;
+          const segments = wingOutline().map(p => {
+            const a = p.matrixTransform(previous), b = p.matrixTransform(current);
+            return {x:a.x,y:a.y,dx:b.x-a.x,dy:b.y-a.y};
+          });
+          sweep(segments,dx,dy,speed,aircraft === plane ? null : to);
+        }
+        previous = current;
+        time = now;
+      };
+    }
+    return {wing, wings, pivot, view, wingOutline, track};
+  }
+
+  const beginNameImpacts = playName();
+  const airmail = paperFlight(plane,route,mask,(point,angle,lift) => {
+    plane.style.left=point.x/3.6+'%';
+    plane.style.top=point.y/1.1+'%';
+    plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
+    plane.style.setProperty('--fold',1+lift*.12);
+  },true,beginNameImpacts);
+  $('.route-hit').addEventListener('click',airmail.replay);
+
+  const glider = $('.post-plane');
+  const contactTitle = $('#contact-title');
+  paperFlight(mailFlight,route,$('#mailwake use'),(point,angle,lift,progress) => {
+    // Keep the smaller loops visible, then open the wings on final approach.
+    const routeSize = 1 - .48*clamp((1-progress)*10);
+    const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
+    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+size+') translate(-324 -47)');
+  },false,contactImpacts());
+
+  function contactImpacts() {
+    if (!contactTitle.animate) return;
+    const text = contactTitle.textContent;
+    const letters = [];
+    const graphemes = Intl.Segmenter
+      ? new Intl.Segmenter(root.lang,{granularity:'grapheme'}).segment(text)
+      : Array.from(text, segment => ({segment}));
+    const parts = Array.from(graphemes, ({segment}) => {
+      if (!/\p{L}/u.test(segment)) return segment;
+      const el = document.createElement('span');
+      el.textContent = segment;
+      letters.push(el);
+      return el;
+    });
+    if (!letters.length) return;
+    contactTitle.setAttribute('aria-label',text);
+    contactTitle.replaceChildren(...parts);
+    const {prepareInk} = letterPhysics(letters);
+    return planeTracker(glider,contactTitle,prepareInk).track;
+  }
+
+  // Typeset the two words once. Only the ink moves, never the surrounding text.
+  function playName() {
+    const button = $('.name-play'), dot = $('.name-dot');
+    if (!button || !dot || !button.animate) return;
+    const letters = [];
+    for (const word of button.querySelectorAll('span:not(.name-dot)')) {
+      const glyphs = Array.from(word.textContent, char => {
+        const el = document.createElement('i');
+        el.textContent = char;
+        return el;
+      });
+      word.replaceChildren(...glyphs);
+      letters.push(...glyphs);
+    }
+
+    const center = el => el.parentElement.offsetLeft + el.offsetLeft + el.offsetWidth / 2;
+    const dotCenter = () => dot.offsetLeft + dot.offsetWidth / 2;
+    const {motion, move, kick, prepareInk} = letterPhysics(letters);
+    let drag, lastLetter, suppressClick = false;
+    function makeImpacts({hitLetters = new Set(), deflected = false} = {}) {
+      const {sweep, period, baseline, radius} = prepareInk(0,hitLetters,deflected);
+      const originX = dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
+      const originY = baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
+
       // The plane can launch the dot, but that same impulse cannot launch the plane again.
       let hitPlane = deflected, previous = deflected ? null : wing.getScreenCTM();
       return (x0,y0,x1,y1,speed) => {
@@ -623,23 +714,7 @@
       if (flight > 3 && d.impact) followThrow(d,[{x,y,offset:frames[1].offset}],motion.get(dot));
     }
     for (const type of ['pointerup','pointercancel','lostpointercapture']) dot.addEventListener(type,release);
-    reduced.addEventListener('change', () => {
-      for (const animation of motion.values()) animation.cancel();
-      motion.clear();
-    });
-    // Trace both wings in SVG coordinates, including the nose and tail.
-    // getScreenCTM accounts for the plane's bank, scale and RTL mirroring.
-    const wings = [plane.querySelector('path'), plane.querySelector('path:nth-of-type(3)')];
-    const wing = wings[0];
-    const view = wing.ownerSVGElement.viewBox.baseVal;
-    const pivot = new DOMPoint(view.x + view.width/2, view.y + view.height/2);
-    let outline;
-    function wingOutline() {
-      return outline ||= wings.flatMap(path => {
-        const length = path.getTotalLength(), count = Math.ceil(length / 7);
-        return Array.from({length:count},(_,i) => path.getPointAtLength(length*i/count));
-      });
-    }
+    const {wing, wings, pivot, view, wingOutline, track} = planeTracker(plane,button,prepareInk);
     // Use the same contact surface whichever object was thrown. Express both
     // ends of the sweep in the plane's local coordinates as it moves and banks.
     function touchesPlane(previous,current,start,end,radius) {
@@ -699,36 +774,17 @@
     return function beginPlaneThrow(time,priorHits) {
       // Share the first object's hits and never knock it back a second time.
       const hitLetters = priorHits ?? new Set();
-      let previous = wing.getScreenCTM(), sweep;
       let lastDot = dotPosition(), hitDot = !!priorHits;
-      return now => {
-        const current = wing.getScreenCTM();
-        if (!current || !previous || reduced.matches) return;
-        const from = pivot.matrixTransform(previous), to = pivot.matrixTransform(current);
-        const dx = to.x-from.x, dy = to.y-from.y;
-        const distance = Math.hypot(dx,dy), speed = distance / Math.max(5,now-time);
-        const bounds = button.getBoundingClientRect();
+      return track(time,hitLetters,(previous,current,dx,dy,speed,bounds) => {
         if (!hitDot) {
           const point = dotPosition(), radius = bounds.height*.08;
-          if (!drag && distance >= .25 && speed >= .15 && touchesPlane(previous,current,lastDot,point,radius)) {
+          if (!drag && touchesPlane(previous,current,lastDot,point,radius)) {
             hitDot = true;
             deflectDot(point,dx,dy,speed,radius,hitLetters);
           }
           lastDot = point;
         }
-        const pad = Math.max(view.width,view.height)*Math.hypot(current.a,current.b) + bounds.height;
-        if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
-            Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {
-          sweep ||= makeImpacts({planeRadius:5*Math.hypot(current.a,current.b),hitLetters});
-          const segments = wingOutline().map(p => {
-            const a = p.matrixTransform(previous), b = p.matrixTransform(current);
-            return {x:a.x,y:a.y,dx:b.x-a.x,dy:b.y-a.y};
-          });
-          sweep(segments,dx,dy,speed);
-        }
-        previous = current;
-        time = now;
-      };
+      });
     };
   }
 
