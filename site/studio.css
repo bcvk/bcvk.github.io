@@ -102,6 +102,9 @@
 .contact__intro p{max-width:35ch;line-height:1.65}
 .post-flight{width:90%;max-width:380px;display:block;margin:24px 0 0;color:var(--blue);border:0;background:none;padding:0;cursor:pointer;touch-action:none}
 .post-flight svg{width:100%;display:block;overflow:visible}
+.post-flight [data-scene]{display:none;pointer-events:none}
+.post-flight .current-scene{display:inline}
+.mail-compass,.mail-heart{transform-box:fill-box;transform-origin:center}
 .post-plane>g{transform-box:fill-box;transform-origin:center;transition:scale .28s var(--ease)}
 .post-flight.landed:is(:hover,:focus-visible) .post-plane>g{scale:1.1}
 .post-flight:focus-visible{outline-offset:4px;border-radius:14px}
@@ -206,6 +209,14 @@ form.composer:before{content:'';height:7px;position:absolute;inset:0 0 auto;back
  .tickets button{animation:slideIn .42s var(--ease)}
  .post-flight.landed .mail-trail{animation:sendTrail 1.3s linear infinite}
  .post-flight.landed .post-plane>g{animation:flyPaper 4s ease-in-out infinite}
+ .post-flight .current-scene{animation:unfoldMail .6s var(--ease) both}
+ .mail-ferry{animation:mailCrossing 8s ease-in-out alternate infinite}
+ .mail-compass{animation:mailTurn 5s var(--ease) infinite}
+ .mail-heart{animation:mailBeat 3.5s ease-in-out infinite}
+ @keyframes unfoldMail{from{opacity:0;transform:translateY(9px)}}
+ @keyframes mailCrossing{from{transform:translateX(-8px)}to{transform:translateX(21px)}}
+ @keyframes mailTurn{0%,35%{transform:rotate(0)}75%,100%{transform:rotate(90deg)}}
+ @keyframes mailBeat{12%,28%{transform:scale(1.13)}0%,20%,40%,100%{transform:scale(1)}}
  .postage:has(input:checked):after,.letter:not([hidden]),.path__panel.swap .career-role{animation:slideIn .5s var(--ease)}
  .lanes .miss{animation:wrongLane .32s}
  .lanes .hit{animation:gotIt .55s}

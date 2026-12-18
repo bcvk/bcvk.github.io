@@ -347,9 +347,63 @@
       <button class="post-flight" type="button" aria-label="Fly the paper plane" data-i18n-aria="post.fly" hidden>
         <svg viewBox="-6 -19 400 150" aria-hidden="true">
           <defs>
-            <mask id="mailwake"><use href="#airpath" fill="none" stroke="white" stroke-width="6"/></mask>
+            <path id="mailpath" fill="none"/>
+            <mask id="mailwake"><use href="#mailpath" fill="none" stroke="white" stroke-width="6"/></mask>
+            <path id="mail-spark" d="M0 -10 Q1 -1 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10Z"/>
+            <linearGradient id="mail-sunset" x2="0" y2="1"><stop stop-color="#fa6528"/><stop offset="1" stop-color="#ffc16b"/></linearGradient>
           </defs>
-          <use class="mail-trail" href="#airpath" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" mask="url(#mailwake)"/>
+          <g data-scene="collab" data-route="M6 60 C41 15 65 9 112 23 C176 43 179 -15 143 -5 C110 4 154 53 221 29 S268 91 330 28">
+            <circle cx="78" cy="66" r="32" fill="url(#mail-sunset)"/>
+            <path d="M32 50h36l-8 -3H44Zm49 11h39l-18 -3H90Z" fill="var(--paper)" opacity=".83"/>
+            <path fill="currentColor" opacity=".24" d="M5 92Q53 59 103 77T176 84Q229 62 274 91Z"/>
+            <path fill="currentColor" opacity=".55" d="M25 94V83h8V74h6v4h4V66h6v11h12v-5h7v8h9v-4h7v6h14v8l31 4Zm183 0 12-12h8v-6h6v5h8V69h5v12h6v-5h6v7h8v4h8v7Z"/>
+            <g fill="var(--ink)">
+              <path d="M6 94q22-4 31-11l18-4V61h-2v-4l9-16 9 16v4h-2v21l10 3v-5h6v7q12 1 30 7ZM209 94l21-5V64l2-9 2 9v21h3q0-9 9-10 10 2 10 10h4V63l2-9 2 9v23l24 8Z"/>
+              <path fill="#ffd38b" d="M55 58h14v2H55zm3 6h2v4h-2zm6 0h2v4h-2z"/>
+              <path d="M88 84h146v3H88zm27-37h4v48h-4zm86 0h4v48h-4z"/>
+              <path fill="none" stroke="var(--ink)" stroke-width="1.9" d="M74 86q30-9 43-36Q160 102 203 50q13 27 42 36"/>
+              <path stroke="var(--ink)" stroke-width="1.2" d="M103 69v16m27-21v21m10-15v15m10-10v10m10-9v9m10-10v10m10-15v15m10-21v21m27-16v16"/>
+              <path d="M87 46q5-2 9 1 4-5 11-4-8 2-10 8-4-4-10-5m94-3q5-1 8 2 3-3 8-3-5 2-8 6-2-3-8-5"/>
+            </g>
+            <g fill="none" stroke-linecap="round" stroke-width="2">
+              <path stroke="currentColor" opacity=".56" d="M14 98h115m43 0h111M42 104h26m39 2h79m11-2h51m-176 7h47m43 2h50m-100 5h34"/>
+              <path stroke="#f98841" d="M56 98h45m-28 6h28m-37 7h25m-11 6h9"/>
+            </g>
+            <g class="mail-ferry" fill="var(--ink)">
+              <path d="M126 96h35l-5 6h-25ZM134 91h19v5h-19z"/>
+              <path fill="#fa7130" d="M139 87h5v5h-5z"/>
+              <path stroke="var(--paper)" stroke-width="2" stroke-dasharray="2 2" d="M136 94h16"/>
+            </g>
+          </g>
+          <g data-scene="automation" data-route="M6 60 C48 7 57 116 136 99 C226 80 259 -10 178 -2 C115 4 39 84 136 99 C213 111 269 92 330 28">
+            <g fill="none" stroke="currentColor" stroke-width="1.6" opacity=".57">
+              <path d="M17 85h28l17-17h36M37 112h39l10-10h11M41 15h34l16 16h29M192 117h22l12-12h25M216 38h16l14-14h17M199 61h32l12-12h24"/>
+              <path stroke-width="3" d="M75 46h44m52 27h58"/>
+              <path stroke-dasharray="1 6" d="M90 113h75m56-1h53M7 21h17m227 16h19"/>
+            </g>
+            <g fill="var(--paper)" stroke="var(--blue)" stroke-width="2">
+              <circle cx="17" cy="85" r="4"/><circle cx="41" cy="15" r="4"/><circle cx="75" cy="46" r="4"/>
+              <circle cx="251" cy="105" r="4"/><circle cx="267" cy="49" r="4"/><circle cx="263" cy="24" r="4"/>
+            </g>
+            <circle cx="150" cy="51" r="36" fill="#17676a" stroke="var(--paper)" stroke-width="3"/>
+            <circle cx="150" cy="51" r="29" fill="none" stroke="#8bc1b8" stroke-width="2" stroke-dasharray="1 4"/>
+            <path class="mail-compass" fill="#ffb65d" d="M150 20 158 43 181 51 158 59 150 82 142 59 119 51 142 43Z"/>
+            <circle cx="150" cy="51" r="7" fill="#ffefd3"/>
+            <g fill="#fb7431"><circle cx="37" cy="112" r="4"/><circle cx="229" cy="73" r="4"/><use href="#mail-spark" x="102" y="9"/><use href="#mail-spark" x="277" y="99"/></g>
+          </g>
+          <g data-scene="hello" data-route="M69 61 C109 25 114 115 176 86 C261 47 212 -24 176 20 C132 -25 93 47 176 86 C231 112 284 76 330 28">
+            <g transform="rotate(-10 72 83)" stroke="#173651" stroke-linejoin="round" stroke-width="2">
+              <path fill="#7fa9c5" d="M25 62 69 26Q73 23 77 26L119 62v48H25Z"/>
+              <path fill="#fff0cd" stroke="#214766" d="M36 47h72v50H36z"/>
+              <path fill="#ffc576" d="M25 62 72 88 119 62v48H25Z"/>
+              <path fill="#ff9251" d="M25 110 68 80q4-3 8 0l43 30Z"/>
+              <circle cx="72" cy="86" r="9" fill="#e55725" stroke="#ffcd84"/>
+            </g>
+            <path class="mail-heart" fill="url(#mail-sunset)" d="M176 63C137 44 162 24 176 40 191 21 215 45 176 63Z"/>
+            <g fill="#fe8a3f"><use href="#mail-spark" x="27" y="17"/><use href="#mail-spark" x="247" y="26"/><use href="#mail-spark" x="228" y="114"/></g>
+            <path stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" d="M88 23l7-11m2 21 14-5M135 106h35m-12 8h31M254 46l12-4m-9 13 11 3"/>
+          </g>
+          <use class="mail-trail" href="#mailpath" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" mask="url(#mailwake)"/>
           <g class="post-plane">
             <rect x="263" y="5" width="122" height="86" fill="transparent"/>
         <g><path fill="#e4582a" d="M266 40L382 9l-72 77-5-34Z"/><path fill="#ffaf62" d="M305 52l77-43-63 50-9 27Z"/><path fill="#f06e36" d="M319 59l63-50-35 74Z"/></g>

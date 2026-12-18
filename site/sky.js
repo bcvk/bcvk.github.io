@@ -40,12 +40,38 @@
   const flight = $('.flight'), mailFlight = $('.post-flight');
   flight.hidden = mailFlight.hidden = false;
 
-  // Both planes write the same initials, with independent masks and controls.
+  // The header signs the initials. The contact plane follows the selected stamp.
   function paperFlight(button, path, trail, place, heroFlight = false, beginImpacts) {
-    const total = path.getTotalLength();
+    let total, samples, pendingScene;
     let position = 1, target = 1, frame = 0, arrival;
-    trail.style.strokeDasharray = total+' '+total;
-    let lastPoint, lastAngle;
+    let drag = null, suppressClick = false, lastPoint, lastAngle;
+    function setRoute(scene) {
+      if (scene) {
+        button.querySelector('.current-scene')?.classList.remove('current-scene');
+        scene.classList.add('current-scene');
+        path.setAttribute('d',scene.dataset.route);
+        pendingScene = null;
+      }
+      total = path.getTotalLength();
+      samples = null;
+      trail.style.strokeDasharray = total+' '+total;
+    }
+    if (heroFlight) setRoute();
+    else {
+      const composer = $('[data-composer]');
+      const scenes = Array.from(button.querySelectorAll('[data-scene]'));
+      const selected = () => scenes.find(scene => scene.dataset.scene === composer.elements.reason.value) || scenes[0];
+      setRoute(selected());
+      function changeScene() {
+        const scene = selected();
+        pendingScene = scene.classList.contains('current-scene') ? null : scene;
+        if (!pendingScene || drag || button.classList.contains('loose')) return;
+        if (reduced.matches) settle();
+        else travel(0);
+      }
+      composer.addEventListener('change',e=>{ if(e.target.name==='reason') changeScene(); });
+      composer.addEventListener('reset',()=>setTimeout(changeScene,0));
+    }
     function heading(distance) {
       const a = path.getPointAtLength(Math.max(0, distance - 2));
       const b = path.getPointAtLength(Math.min(total, distance + 2));
@@ -63,6 +89,7 @@
       arrival?.disconnect();
       clearLine();
       cancelAnimationFrame(frame);
+      if (pendingScene) setRoute(pendingScene);
       target=1;
       drawAt(1);
       button.style.opacity=1;
@@ -76,10 +103,13 @@
       target=to;
       let previous = performance.now() + (intro && heroFlight ? 380 : 0), elapsed = 0;
       const from = position;
-      const duration = intro ? 3800 : 220 + (to < from ? 900 : 2660) * Math.abs(to - from);
+      const forward = heroFlight ? 2660 : 2020;
+      let duration = 220 + (to < from ? 900 : forward) * Math.abs(to - from);
+      if (intro) duration = heroFlight ? 3800 : 2650;
+      if (pendingScene) duration = 100 + 490 * from;
       function tick(now) {
         if (reduced.matches) { settle(); return; }
-        // A slow frame while scrolling must not skip a whole letter or the cedilla.
+        // Keep the bends visible even on a slow frame while scrolling.
         elapsed += Math.min(48,Math.max(0,now-previous));
         previous = Math.max(previous,now);
         const t=clamp(elapsed/duration);
@@ -87,8 +117,14 @@
         drawAt(from+(to-from)*ease, intro ? 0 : Math.sin(t*Math.PI)*(to<from ? -1 : 1));
         if (intro && heroFlight) button.style.opacity=clamp(t*7);
         if (t<1) frame=requestAnimationFrame(tick);
-        else if (to<1) travel(1);
-        else settle();
+        else if (to<1) {
+          if (pendingScene) {
+            // The envelope launches further along the page than the other stamps.
+            setRoute(pendingScene);
+            handle.animate([{opacity:0},{opacity:1}],{duration:220});
+          }
+          travel(1);
+        } else settle();
       }
       tick(performance.now());
     }
@@ -101,16 +137,15 @@
         return;
       }
       // A second click while rewinding immediately sends it forward again.
-      travel(target<1 ? 1 : .09);
+      travel(pendingScene ? 0 : target<1 ? 1 : .09);
     }
-    // The path lives in the header, but pointer positions belong to the local SVG.
+    // Convert pointer positions into the plane's local SVG.
     const svg = trail.ownerSVGElement;
     const handle = button.querySelector('.post-plane') || button;
     const line = document.createElementNS(svg.namespaceURI, 'path');
     line.setAttribute('class','return-trail');
     if (handle===button) svg.append(line);
     else svg.insertBefore(line,handle);
-    let drag = null, suppressClick = false, samples;
     function local(e) {
       return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     }
@@ -207,12 +242,13 @@
     }
     function finishReturn() {
       clearLine();
-      if(position>.998) settle();
+      if (pendingScene) travel(0);
+      else if(position>.998) settle();
       else travel(1);
     }
     function coast({tip,duration,roll=0}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
-      // Rejoin before the B, skipping the faded lead-in near the screen edge.
+      // Skip the lead-in when the wing would cross the screen edge.
       const end=svg.getBoundingClientRect().left < handle.getBoundingClientRect().width/2 ? .06 : 0;
       const goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
@@ -490,7 +526,7 @@
 
   const glider = $('.post-plane');
   const contactTitle = $('#contact-title');
-  const postFlight = paperFlight(mailFlight,route,$('#mailwake use'),(point,angle,lift,progress) => {
+  const postFlight = paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift,progress) => {
     // Keep the smaller loops visible, then open the wings on final approach.
     const routeSize = 1 - .48*clamp((1-progress)*10);
     const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
