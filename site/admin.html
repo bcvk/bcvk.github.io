@@ -7,6 +7,7 @@
 <title>Yönetim | burak.pm</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/styles.css?v=1">
+<link rel="stylesheet" href="/atlas.css?v=1">
 <script src="/boot.js?v=1"></script>
 </head>
 <body class="lost-page admin-page">
@@ -36,7 +37,7 @@
       <button class="chip" type="button" role="tab" data-tab="analytics">Analitik</button>
       <button class="chip" type="button" role="tab" data-tab="messages">Mesajlar <span data-badge="messages"></span></button>
       <button class="chip" type="button" role="tab" data-tab="songs">Şarkılar <span data-badge="songs"></span></button>
-      <button class="chip" type="button" role="tab" data-tab="visits">Ülkeler</button>
+      <button class="chip" type="button" role="tab" data-tab="visits">Ziyaretçiler</button>
       <button class="chip" type="button" role="tab" data-tab="security">Güvenlik <span data-badge="security"></span></button>
       <button class="chip" type="button" role="tab" data-tab="settings">Ayarlar</button>
     </div>
@@ -44,13 +45,40 @@
     <div data-panel="analytics" role="tabpanel" hidden></div>
     <div data-panel="messages" role="tabpanel" hidden></div>
     <div data-panel="songs" role="tabpanel" hidden></div>
-    <div data-panel="visits" role="tabpanel" hidden></div>
+    <div data-panel="visits" role="tabpanel" hidden>
+      <div class="atlas" hidden><div class="map">
+        <div class="map__globe" data-map><canvas data-globe tabindex="0" role="img" aria-label="Ziyaretçi ülkelerinin küresi. Çevirmek için ok tuşlarını, yakınlaşmak için artı ve eksiyi kullan."></canvas></div>
+        <div class="map__zoom" role="group">
+          <button type="button" data-zoom="1" aria-label="Yakınlaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button type="button" data-zoom="-1" aria-label="Uzaklaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        </div>
+        <div class="map__tip" data-map-tip hidden></div>
+        <div class="map__card" data-map-card hidden aria-live="polite">
+          <p class="map__card-name" data-map-name></p>
+          <p class="map__card-count" data-map-count></p>
+          <p class="map__card-meta" data-map-meta></p>
+        </div>
+        <button class="map__reset btn btn--ghost btn--sm" type="button" data-map-reset hidden><span>Tüm dünyayı göster</span></button>
+        <p class="map__hint">Küreyi sürükle veya bir ülke seç</p>
+        <div class="map__scale" data-visit-scale hidden><span>az</span><i></i><span>çok</span></div>
+      </div>
+      <div class="atlas-data">
+        <div class="visits__stats" data-visit-stats hidden>
+          <p class="visits__total"><b data-visit-total>0</b> <span>ziyaret</span> <b data-visit-countries>0</b> <span>ülke</span></p>
+        </div>
+        <div class="atlas-search"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" data-atlas-query aria-label="Ülke ara" autocomplete="off"></div>
+        <ol class="visits__top" data-visit-top></ol>
+        <div class="atlas-foot"><button type="button" data-all-countries aria-pressed="false"><span>Tüm ülkeler</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
+      </div></div>
+      <div data-visit-table></div>
+    </div>
     <div data-panel="security" role="tabpanel" hidden></div>
     <div data-panel="settings" role="tabpanel" hidden></div>
   </section>
 </main>
 
 <div class="toast" role="status" aria-live="polite" data-toast></div>
+<script src="/atlas.js?v=1" defer></script>
 <script src="/admin.js?v=1" defer></script>
 </body>
 </html>

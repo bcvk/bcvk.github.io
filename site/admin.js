@@ -83,7 +83,8 @@
   /* -------------------------------------------------------------- tabs */
   const loaders = {};
   function openTab(name) {
-    if (!loaders[name]) name = 'overview';
+    if ($('[data-view=app]').hidden) return;
+    if (!Object.hasOwn(loaders, name)) name = 'overview';
     $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
@@ -208,7 +209,7 @@
     const songsN = (d.songDaily || []).reduce((a, r) => a + Number(r.n || 0), 0);
     const blocked = (d.security || []).filter((r) => !/^log/.test(r.kind)).reduce((a, r) => a + r.n, 0);
     const ev = Object.fromEntries((d.eventNames || []).map((r) => [r.name, r.n]));
-    const views = ['work', 'path', 'projects', 'now', 'visits', 'contact'].map((k) => ({ name: 'view-' + k, n: ev['view-' + k] || 0 }));
+    const views = ['work', 'path', 'projects', 'now', 'contact'].map((k) => ({ name: 'view-' + k, n: ev['view-' + k] || 0 }));
     const clicks = (d.eventNames || []).filter((r) => r.name.startsWith('click-'));
     const sendRate = ev['view-contact'] ? Math.round(((ev['click-contact-send'] || 0) / ev['view-contact']) * 100) : 0;
     const chips = h('div', { class: 'admin__tabs' }, [7, 30, 90, 365].map((n) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(n === period), text: n === 365 ? '1 yıl' : `${n} gün`, onclick: () => { period = n; loaders.analytics(panel); } })),
@@ -320,14 +321,25 @@
   };
 
   /* -------------------------------------------------------------- visits */
+  let updateAtlas;
   loaders.visits = async (panel) => {
-    const d = await get('overview');
+    const d = await get('visits');
+    if (panel.hidden || $('[data-view=app]').hidden) return;
     const total = d.visits.reduce((a, v) => a + v.count, 0);
-    panel.replaceChildren(h('div', { class: 'acard' },
-      h('h2', { text: `${total.toLocaleString('tr-TR')} ziyaret, ${d.visits.length} ülke` }),
+    $('[data-visit-table]', panel).replaceChildren(h('div', { class: 'acard' },
+      h('h2', { text: 'Ülkelere göre son ziyaretler' }),
       h('table', { class: 'vtable' }, h('thead', {}, h('tr', {}, h('th', { text: 'Ülke' }), h('th', { text: 'Son ziyaret' }), h('th', { text: 'Ziyaret' }))),
         h('tbody', {}, d.visits.map((v) => h('tr', {}, h('td', { text: flag(v.country) + ' ' + region(v.country) }), h('td', { text: when(v.last_seen) }), h('td', { text: v.count.toLocaleString('tr-TR') })))))));
+    updateAtlas ||= createVisitorAtlas(panel);
+    await updateAtlas(d.visits, total);
   };
+  // Refresh only while the signed-in visitor tab is on screen.
+  setInterval(() => {
+    const panel = $('[data-panel="visits"]');
+    if (!document.hidden && !panel.hidden && !$('[data-view=app]').hidden) {
+      loaders.visits(panel).catch(() => { /* retain the last successful view */ });
+    }
+  }, 60000);
 
   /* -------------------------------------------------------------- settings */
   loaders.settings = async (panel) => {

@@ -48,7 +48,6 @@
     <a href="#work" data-i18n="nav.work">What I do</a>
     <a href="#path" data-i18n="nav.path">Path</a>
     <a href="#now" data-i18n="nav.now">Now</a>
-    <a href="#visits" data-i18n="nav.visits">Visitors</a>
     <a href="#contact" data-i18n="nav.contact">Contact</a>
   </nav>
   <div class="tools">
@@ -317,41 +316,6 @@
         </dl>
       </div>
     </div>
-  </section>
-
-  <section class="section visits" id="visits" aria-labelledby="visits-title">
-    <div class="visits__head">
-      <div>
-        <h2 class="section__title" id="visits-title" data-i18n="visits.title">Who drops by</h2>
-        <p class="section__lede" data-i18n="visits.lede">Every visit lights up a country on the map. Only the country is counted, never an address or a name.</p>
-      </div>
-
-    </div>
-    <div class="atlas"><div class="map">
-      <div class="map__globe" data-map><canvas data-globe tabindex="0" role="img" aria-label="Globe of visitor countries. Use the arrow keys to turn it and plus or minus to zoom." data-i18n-aria="map.globe"></canvas></div>
-      <div class="map__zoom" role="group">
-        <button type="button" data-zoom="1" aria-label="Zoom in" data-i18n-aria="map.zin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button type="button" data-zoom="-1" aria-label="Zoom out" data-i18n-aria="map.zout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      </div>
-      <div class="map__tip" data-map-tip hidden></div>
-      <div class="map__card" data-map-card hidden aria-live="polite">
-        <p class="map__card-name" data-map-name></p>
-        <p class="map__card-count" data-map-count></p>
-        <p class="map__card-meta" data-map-meta></p>
-      </div>
-      <button class="map__reset btn btn--ghost btn--sm" type="button" data-map-reset hidden><span data-i18n="map.reset">Show the whole world</span></button>
-      <p class="map__hint" data-i18n="map.hint">Tap a country to zoom in and see its visits</p>
-      <div class="map__scale" data-visit-scale hidden><span data-i18n="visits.fewer">fewer</span><i></i><span data-i18n="visits.more">more</span></div>
-    </div>
-    <div class="atlas-data">
-      <div class="visits__stats" data-visit-stats hidden>
-        <p class="visits__total"><b data-visit-total>0</b> <span data-i18n="visits.total">visits from</span> <b data-visit-countries>0</b> <span data-i18n="visits.countries">countries</span></p>
-        <p class="visits__you" data-visit-you hidden></p>
-      </div>
-      <div class="atlas-search"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" data-atlas-query aria-label="Search" data-i18n-aria="studio.search" autocomplete="off"></div>
-      <ol class="visits__top" data-visit-top></ol>
-      <div class="atlas-foot"><button type="button" data-all-countries aria-pressed="false"><span data-i18n="studio.all">all</span><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><small data-snapshot hidden></small></div>
-    </div></div>
   </section>
 
   <section class="section faq" id="faq" aria-labelledby="faq-title">

@@ -120,6 +120,10 @@ async function verifyPost(env, request) {
 
 /* ------------------------------------------------------------ data */
 
+function countryVisits(env) {
+  return env.DB.prepare('SELECT country, count, last_seen FROM visits ORDER BY count DESC').all();
+}
+
 async function overview(env, ctx) {
   ctx.waitUntil(maintain(env).catch(() => {}));
   const [health, counts, visits, spotifyUser, playlistUrl, lastMaintain, lastIndexnow, fromPanel] = await Promise.all([
@@ -129,7 +133,7 @@ async function overview(env, ctx) {
       (SELECT COUNT(*) FROM messages WHERE read_at IS NULL AND spam IS NULL) AS unread,
       (SELECT COUNT(*) FROM songs WHERE status = 'pending') AS pending,
       (SELECT COUNT(*) FROM songs WHERE status = 'approved') AS approved`).first(),
-    env.DB.prepare('SELECT country, count, last_seen FROM visits ORDER BY count DESC').all(),
+    countryVisits(env),
     getSetting(env, 'spotify_user'),
     getSetting(env, 'playlist_url'),
     getSetting(env, 'last_maintain'),
@@ -336,6 +340,7 @@ export async function onRequest(ctx) {
 
   if (method === 'GET') {
     if (route === 'me') return json({ ok: true, exp: s.exp });
+    if (route === 'visits') return json({ ok: true, visits: (await countryVisits(env)).results });
     if (route === 'overview') return overview(env, ctx);
     if (route === 'messages') return messages(env, url);
     if (route === 'stats') return stats(env, url);
