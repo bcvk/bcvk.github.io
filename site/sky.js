@@ -526,14 +526,20 @@
     ripple?.cancel();
   });
 
+  function worldDisk() {
+    const matrix = rim.getScreenCTM();
+    if (!matrix) return null;
+    const center = new DOMPoint(rim.cx.baseVal.value,rim.cy.baseVal.value).matrixTransform(matrix);
+    return {center,radius:rim.r.baseVal.value*Math.hypot(matrix.a,matrix.b)};
+  }
+
   function strikeWorld(x,y,dx,dy,dotRadius,speed) {
     const length = Math.hypot(dx,dy);
     if (speed < .15 || length < .01 || reduced.matches) return false;
     // Project the whole step onto the disk, even when a fast flick skips a frame.
-    const matrix = rim.getScreenCTM();
-    if (!matrix) return false;
-    const center = new DOMPoint(rim.cx.baseVal.value,rim.cy.baseVal.value).matrixTransform(matrix);
-    const reach = dotRadius + rim.r.baseVal.value*Math.hypot(matrix.a,matrix.b);
+    const disk = worldDisk();
+    if (!disk) return false;
+    const {center,radius} = disk, reach = dotRadius + radius;
     const rx = x-center.x, ry = y-center.y;
     const ux = dx/length, uy = dy/length;
     const along = -(rx*ux + ry*uy);
@@ -541,8 +547,12 @@
     const nearest = Math.min(length,along);
     if (Math.hypot(rx+ux*nearest,ry+uy*nearest) > reach) return false;
 
+    spinWorld(ux,uy,(rx*uy-ry*ux)/reach,speed);
+    return true;
+  }
+
+  function spinWorld(ux,uy,lever,speed) {
     // A glancing blow transfers more spin. Give a central hit a predictable direction.
-    const lever = (rx*uy-ry*ux)/reach;
     const direction = Math.sign(Math.abs(lever) > .1 ? lever : Math.abs(ux) > .1 ? -ux : uy);
     const strength = (1-Math.exp(-speed*.8))*(.82+.18*Math.abs(lever));
     const turns = 1 + Math.round(2*strength);
@@ -560,7 +570,6 @@
       {transform:'scale(1)',opacity:.9},
       {transform:`scale(${1.25+strength*.35})`,opacity:0}
     ],{duration:460,easing:'ease-out'});
-    return true;
   }
 
   const beginNameImpacts = playName();
@@ -997,8 +1006,22 @@
     return function beginPlaneThrow(time,priorHits) {
       // Share the first object's hits and never knock it back a second time.
       const hitLetters = priorHits ?? new Set();
-      let lastDot = dotPosition(), hitDot = !!priorHits;
+      let lastDot = dotPosition(), hitDot = !!priorHits, hitWorld = contact;
       return track(time,hitLetters,(previous,current,dx,dy,speed,bounds) => {
+        // Only the outward sweep is tracked. A wing and the nose share one impact.
+        if (!hitWorld) {
+          const disk = worldDisk();
+          if (disk && touchesPlane(previous,current,disk.center,disk.center,disk.radius)) {
+            const from = pivot.matrixTransform(previous);
+            const rx = from.x-disk.center.x, ry = from.y-disk.center.y;
+            if (rx*dx+ry*dy < 0) {
+              const length = Math.hypot(dx,dy), ux = dx/length, uy = dy/length;
+              const lever = limit((rx*uy-ry*ux)/disk.radius,-1,1);
+              spinWorld(ux,uy,lever,speed);
+              hitWorld = true;
+            }
+          }
+        }
         if (!hitDot) {
           const point = dotPosition(), radius = contact ? dot.offsetWidth/2 : bounds.height*.08;
           if (!drag && touchesPlane(previous,current,lastDot,point,radius)) {
