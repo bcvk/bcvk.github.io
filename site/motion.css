@@ -7,8 +7,13 @@
   -webkit-tap-highlight-color:transparent;
 }
 .name-play span { position:relative; display:inline-block; }
-.name-play i { display:inline-block; }
-.name-play i { font-style:normal; transform-origin:50% 70%; pointer-events:none; }
+.name-play i { display:inline-block; font-style:normal; transform-origin:50% 70%; }
+.name-play i, .contact-letters > span { cursor:grab; }
+.name-play i.held, .contact-letters > span.held {
+  position:relative; z-index:3; cursor:grabbing;
+  color:var(--accent);
+  text-shadow:0 0 .045em var(--paper),0 .08em .12em color-mix(in srgb,var(--ink) 24%,transparent);
+}
 .contact__title { position:relative; }
 .contact-letters[role="button"] {
   cursor:pointer; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none;
@@ -22,7 +27,7 @@
   -webkit-tap-highlight-color:transparent;
 }
 .contact-dot:focus-visible { outline-offset:6px; }
-.contact__intro:has(.contact-dot.held) { position:relative; z-index:10; }
+.contact__intro:has(.contact__title .held) { position:relative; z-index:10; }
 .name-play .name-dot, .contact-dot {
   position:relative; z-index:1; cursor:grab; touch-action:none;
   transition:scale .18s var(--ease),text-shadow .18s;

@@ -331,6 +331,13 @@
 
   const limit = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+  // Joined letters stay inline so moving one doesn't reflow the word.
+  function letterPose(inline,x,y,angle) {
+    return inline
+      ? {position:'relative',left:x+'px',top:y+'px'}
+      : {transform:`translate(${x}px,${y}px) rotate(${angle}deg)`};
+  }
+
   function letterPhysics(letters) {
     const motion = new Map();
     reduced.addEventListener('change', () => {
@@ -344,12 +351,10 @@
       animation.onfinish = () => { if (motion.get(el) === animation) motion.delete(el); };
     }
     function kick(el, x, y, angle, duration, delay = 0) {
-      // Keep inline letters in their original line, including joined scripts.
+      if (el.classList.contains('held')) return;
       const style = getComputedStyle(el);
       const inline = style.display === 'inline';
-      const pose = k => inline
-        ? {position:'relative',left:k*x+'px',top:k*y+'px'}
-        : {transform:`translate(${k*x}px,${k*y}px) rotate(${k*angle}deg)`};
+      const pose = k => letterPose(inline,k*x,k*y,k*angle);
       const start = inline ? {position:'relative',left:(parseFloat(style.left)||0)+'px',top:(parseFloat(style.top)||0)+'px'} : {transform:style.transform};
       move(el, [
         { ...start, easing:'cubic-bezier(.16,.74,.34,1)' },
@@ -692,15 +697,51 @@
         kick(el, Math.sign(dx)*.065*h, -.24*h, i%2 ? 9 : -9, 480, time*1380 + Math.abs(dx)*.7);
       });
     }
+    function grabLetter(letter,e) {
+      // Catch a hopping or returning letter exactly where the pointer found it.
+      const rect = letter.getBoundingClientRect(), bounds = arena();
+      const style = getComputedStyle(letter);
+      const matrix = style.transform === 'none' ? null : new DOMMatrixReadOnly(style.transform);
+      const ox = matrix ? matrix.e : parseFloat(style.left) || 0;
+      const oy = matrix ? matrix.f : parseFloat(style.top) || 0;
+      const angle = matrix ? Math.atan2(matrix.b,matrix.a)*180/Math.PI : 0;
+      drag = {letter,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox,oy,angle,x:ox,y:oy,
+        left:bounds.left-rect.left, right:bounds.right-rect.right,
+        top:Math.max(bounds.top,$('.topbar').getBoundingClientRect().bottom)-rect.top,
+        bottom:Math.min(bounds.bottom,innerHeight)-rect.bottom};
+      letter.setPointerCapture(e.pointerId);
+      motion.get(letter)?.cancel();
+      motion.delete(letter);
+      letter.classList.add('held');
+      Object.assign(letter.style,letterPose(contact,ox,oy,angle));
+    }
+    function releaseLetter(d) {
+      const {letter,x,y,angle} = d;
+      letter.classList.remove('held');
+      for (const prop of ['position','left','top','transform']) letter.style.removeProperty(prop);
+      if (reduced.matches || !(x || y || angle)) return;
+      const pose = k => letterPose(contact,k*x,k*y,k*angle);
+      const distance = Math.hypot(x,y);
+      const bounce = Math.min(.085,16/(distance || 1));
+      move(letter,[
+        {...pose(1),easing:'cubic-bezier(.25,.05,.2,1)'},
+        {...pose(-bounce),offset:.64,easing:'ease-in-out'},
+        {...pose(bounce*.22),offset:.87,easing:'ease-out'},
+        pose(0)
+      ],420 + Math.min(270,distance*.75));
+    }
     button.addEventListener('pointermove', e => {
-      if (drag || e.pointerType !== 'mouse' || reduced.matches) return;
-      let el;
-      if (contact) {
-        if (letters.includes(e.target)) el = e.target;
-      } else {
-        const x = e.clientX - button.getBoundingClientRect().left;
-        el = letters.find(l => Math.abs(center(l)-x) <= l.offsetWidth/2);
+      if (drag?.letter && drag.id === e.pointerId) {
+        const d = drag, dx = e.clientX-d.sx, dy = e.clientY-d.sy;
+        if (!suppressClick && Math.hypot(dx,dy) < 4) return;
+        suppressClick = true;
+        d.x = d.ox + limit(dx,d.left,d.right);
+        d.y = d.oy + limit(dy,d.top,d.bottom);
+        Object.assign(d.letter.style,letterPose(contact,d.x,d.y,d.angle));
+        return;
       }
+      if (drag || e.pointerType !== 'mouse' || reduced.matches) return;
+      const el = letters.includes(e.target) ? e.target : null;
       if (el && el !== lastLetter && !motion.has(el)) {
         kick(el, e.movementX > 0 ? 2 : -2, -lineHeight()*.13, e.movementX > 0 ? 6 : -6, 475);
       }
@@ -717,6 +758,10 @@
     button.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0 || drag) return;
       suppressClick = false;
+      if (e.pointerType === 'mouse' && letters.includes(e.target)) {
+        grabLetter(e.target,e);
+        return;
+      }
       if (e.target !== dot) return;
       const box = button.getBoundingClientRect(), bounds = arena();
       const x = box.left + dotCenter(), y = box.top + dotY();
@@ -753,6 +798,10 @@
       if (drag?.id !== e.pointerId) return;
       const d = drag;
       drag = null;
+      if (d.letter) {
+        releaseLetter(d);
+        return;
+      }
       dot.classList.remove('held');
       dot.style.translate = '';
       if (reduced.matches || !suppressClick) return;
@@ -778,7 +827,7 @@
       move(dot, frames, 640 + Math.min(320, Math.hypot(x,y)*.38) + flight);
       if (flight > 3 && d.impact) followThrow(d,[{x,y,offset:frames[1].offset}],motion.get(dot));
     }
-    for (const type of ['pointerup','pointercancel','lostpointercapture']) dot.addEventListener(type,release);
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,release);
     const {wing, wings, pivot, view, wingOutline, track} = planeTracker(aircraft,button,prepareInk);
     // Use the same contact surface whichever object was thrown. Express both
     // ends of the sweep in the plane's local coordinates as it moves and banks.
