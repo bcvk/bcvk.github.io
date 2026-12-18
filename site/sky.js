@@ -183,10 +183,14 @@
       const rect = handle.getBoundingClientRect();
       const name = (heroFlight ? $('.name-play') : contactTitle).getBoundingClientRect();
       const gap = name.top + name.height/2 - (rect.top + rect.height/2);
-      const range = (gap*vy > 0 ? Math.min(560,Math.abs(gap)+165) : Math.min(190,innerWidth*.32))*strength;
-      // Bank along the navigation bar instead of flying behind its links.
+      // Wrapped contact links can put the plane several lines below the title.
+      const reach = heroFlight ? Math.min(560,Math.abs(gap)+165) : Math.min(700,Math.abs(gap)*1.45+100);
+      let range = (gap*vy > 0 ? reach : Math.min(190,innerWidth*.32))*strength;
+      // Keep the incoming angle up to the contact title. The hero plane can
+      // instead bank along the navigation bar when knocked away from the name.
       const roomAbove = Math.max(0,rect.top - $('.topbar').getBoundingClientRect().bottom + 8);
-      if (-vy*range > roomAbove) {
+      if (!heroFlight && vy<0) range = Math.min(range,roomAbove/-vy);
+      else if (-vy*range > roomAbove) {
         vy = -roomAbove/range;
         vx = (Math.sign(vx) || (rtl ? -1 : 1)) * Math.sqrt(1-vy*vy);
       }
