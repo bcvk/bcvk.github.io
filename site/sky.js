@@ -520,7 +520,8 @@
 
   const world = $('.little-world');
   const rim = $('.little-world > circle'), pulse = $('.world-pulse');
-  let spin, ripple;
+  const globe = $('.globe-hit');
+  let spin, ripple, grip;
   reduced.addEventListener('change', () => {
     spin?.cancel();
     ripple?.cancel();
@@ -551,26 +552,111 @@
     return true;
   }
 
+  // The plane's small orbital tilt uses CSS rotate independently of the spin.
+  function worldAngle() {
+    const transform = getComputedStyle(world).transform;
+    if (transform === 'none') return 0;
+    const pose = new DOMMatrixReadOnly(transform);
+    return Math.atan2(pose.b,pose.a)*180/Math.PI;
+  }
+
+  function unwind(from,to,duration,easing) {
+    spin?.cancel();
+    world.style.transform = '';
+    if (reduced.matches || Math.abs(to-from)<.1) return;
+    spin = world.animate([
+      {transform:`rotate(${from}deg)`},
+      {transform:`rotate(${to}deg)`}
+    ],{duration,easing});
+  }
+
   function spinWorld(ux,uy,lever,speed) {
+    if (grip) return;
     // A glancing blow transfers more spin. Give a central hit a predictable direction.
     const direction = Math.sign(Math.abs(lever) > .1 ? lever : Math.abs(ux) > .1 ? -ux : uy);
     const strength = (1-Math.exp(-speed*.8))*(.82+.18*Math.abs(lever));
     const turns = 1 + Math.round(2*strength);
-    // Keep the plane's independent CSS rotate. Start a second hit at the visible angle.
-    const transform = getComputedStyle(world).transform;
-    const pose = transform === 'none' ? null : new DOMMatrixReadOnly(transform);
-    const angle = pose ? Math.atan2(pose.b,pose.a)*180/Math.PI : 0;
-    spin?.cancel();
+    unwind(worldAngle(),direction*turns*360,1250+turns*820-520*strength,'cubic-bezier(.2,.55,.38,1)');
     ripple?.cancel();
-    spin = world.animate([
-      {transform:`rotate(${angle}deg)`},
-      {transform:`rotate(${direction*turns*360}deg)`}
-    ],{duration:1250+turns*820-520*strength,easing:'cubic-bezier(.2,.55,.38,1)'});
     ripple = pulse.animate([
       {transform:'scale(1)',opacity:.9},
       {transform:`scale(${1.25+strength*.35})`,opacity:0}
     ],{duration:460,easing:'ease-out'});
   }
+
+  globe.addEventListener('pointerdown',e=>{
+    if (grip || e.button!==0 || !e.isPrimary) return;
+    const disk = worldDisk();
+    if (!disk || !disk.radius) return;
+    globe.setPointerCapture(e.pointerId);
+    const angle = worldAngle();
+    spin?.cancel();
+    ripple?.cancel();
+    world.style.transform = `rotate(${angle}deg)`;
+    globe.classList.add('held');
+    grip = {...disk,id:e.pointerId,angle,x:e.clientX-disk.center.x,y:e.clientY-disk.center.y,
+      history:[{angle,time:e.timeStamp}],moved:false};
+  });
+
+  globe.addEventListener('pointermove',e=>{
+    const g = grip;
+    if (!g || e.pointerId!==g.id) return;
+    const x = e.clientX-g.center.x, y = e.clientY-g.center.y;
+    const dx = x-g.x, dy = y-g.y, distance = Math.hypot(dx,dy);
+    if (!distance || (!g.moved && distance<4)) return;
+    // Follow the rim through full turns. Near the hub, or on a straight
+    // swipe through it, use a linear gesture instead of flipping by 180°.
+    const cross = g.x*y-g.y*x, dot = g.x*x+g.y*y;
+    if (!g.moved) {
+      const start = Math.hypot(g.x,g.y);
+      if (start<g.radius*.32 || Math.abs(cross)<.32*start*distance) {
+        g.axis = Math.abs(dx)>=Math.abs(dy) ? 'x' : 'y';
+      }
+      g.moved = true;
+    }
+    if (g.axis) g.angle += (g.axis==='x' ? dx : dy)*55/g.radius;
+    else if (Math.min(Math.hypot(g.x,g.y),Math.hypot(x,y))>g.radius*.14) {
+      g.angle += Math.atan2(cross,dot)*180/Math.PI;
+    }
+    g.x=x; g.y=y;
+    const samples = g.history;
+    samples.push({angle:g.angle,time:e.timeStamp});
+    while (samples.length>2 && samples[0].time<e.timeStamp-85) samples.shift();
+    world.style.transform = `rotate(${g.angle}deg)`;
+  });
+
+  function releaseWorld(e) {
+    const g = grip;
+    if (!g || (e.pointerId!==undefined && e.pointerId!==g.id)) return;
+    grip = null;
+    globe.classList.remove('held');
+    if (globe.hasPointerCapture(g.id)) globe.releasePointerCapture(g.id);
+    const up = e.type==='pointerup';
+    const first = g.history[0], last = g.history.at(-1);
+    const still = e.timeStamp-last.time;
+    const velocity = up && still<100
+      ? limit((last.angle-first.angle)/limit(last.time-first.time,16,100),-2.4,2.4)*clamp((100-still)/65)
+      : 0;
+    const speed = Math.abs(velocity), angle = g.angle;
+    if (speed>.28) {
+      // Round the coast to an upright landing in the direction of release.
+      const projected = angle+velocity*(360+140*speed);
+      let target = Math.round(projected/360)*360;
+      if ((target-angle)*velocity<=0) target+=360*Math.sign(velocity);
+      const duration = limit(2.5*Math.abs(target-angle)/speed,500+700*speed,1450+700*speed);
+      unwind(angle,target,duration,'cubic-bezier(.25,.625,.5,1)');
+    } else {
+      // A gentle release only drifts a few degrees before settling back.
+      const drift = 95*velocity, target = Math.round((angle+drift)/360)*360;
+      const duration = 290+Math.abs(target-angle)*2;
+      const slope = velocity*duration/(target-angle || 1);
+      const ease = Math.abs(target-angle)>10 ? limit(.3*slope,-1,1) : 0;
+      unwind(angle,target,duration,`cubic-bezier(.3,${ease},.55,1)`);
+    }
+    if (up && !g.moved) airmail.replay();
+  }
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) globe.addEventListener(type,releaseWorld);
+  window.addEventListener('blur',releaseWorld);
 
   const beginNameImpacts = playName();
   const airmail = paperFlight(plane,route,mask,(point,angle,lift,progress) => {
@@ -587,7 +673,6 @@
     plane.style.setProperty('--fold',1-depth*(.3+.25*bank)+lift*.1);
   },true,beginNameImpacts);
   $('.route-hit').addEventListener('click',airmail.replay);
-  $('.globe-hit').addEventListener('click',airmail.replay);
   flight.addEventListener('pointermove',e=>{
     if (e.pointerType !== 'mouse' || reduced.matches || e.buttons) return;
     const box = flight.getBoundingClientRect();

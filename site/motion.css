@@ -72,7 +72,7 @@
 .route {
   --sea-light:#87d6da; --sea:#368ca6; --depth:#173753; --land:#ffe1a3; --rim:#24506a;
   --plaster:#fff4d2; --wall:#ecac61; --tile:#ec5628; --pine:#18616a; --window:#193452; --glint:#ed6b29;
-  display:block; width:100%; height:100%; overflow:visible;
+  display:block; width:100%; height:100%; overflow:visible; touch-action:none;
 }
 [data-theme=dark] .route {
   --sea-light:#295071; --sea:#142f51; --depth:#527f9f; --land:#599d9d; --rim:#8ed5eb;
@@ -120,7 +120,12 @@
 .contact__intro:has(.loose) { position:relative; z-index:10; }
 .airmail.held svg, .post-flight.held .post-plane { filter:drop-shadow(0 6px 5px #16273340); }
 .route-hit { pointer-events:stroke; cursor:pointer; }
-.globe-hit { pointer-events:all; cursor:pointer; }
+.globe-hit {
+  pointer-events:all; cursor:grab; user-select:none; -webkit-user-select:none;
+  stroke:var(--glint); stroke-width:1.5; stroke-opacity:0; transition:stroke-opacity .16s;
+}
+@media(hover:hover) { .globe-hit:hover { stroke-opacity:.45; } }
+.globe-hit.held { cursor:grabbing; stroke-opacity:.85; }
 .flight.behind .route { position:relative; z-index:1; }
 .flight:has(.route-hit:hover,.globe-hit:hover) .orbit { opacity:1; }
 .airmail:not(.landed) svg { scale:var(--fold,1); transition:none; }
