@@ -124,7 +124,7 @@
 .contact{grid-template-columns: .87fr 1.3fr;gap:6%;align-items:center}
 .contact__title{font-size:clamp(45px,6vw,88px);overflow-wrap:normal;hyphens:auto}
 .contact__intro p{max-width:35ch;line-height:1.65}
-.post-flight{width:90%;max-width:380px;display:block;margin:24px 0 0;color:var(--blue);border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.post-flight{width:90%;max-width:380px;display:block;margin:24px 0 0;color:var(--blue);border:0;background:none;padding:0;cursor:pointer;touch-action:none}
 .post-flight svg{width:100%;display:block;overflow:visible}
 .post-plane>g{transform-box:fill-box;transform-origin:center;transition:scale .28s var(--ease)}
 .post-flight.landed:is(:hover,:focus-visible) .post-plane>g{scale:1.1}

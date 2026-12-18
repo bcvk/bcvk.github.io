@@ -12,6 +12,15 @@
 .flight { position:absolute; top:max(84px,6.3vw); left:32%; width:min(29vw,490px); aspect-ratio:36/11; pointer-events:none; direction:ltr; }
 [dir=rtl] .flight { left:auto; right:32%; transform:scaleX(-1); }
 .route { display:block; width:100%; height:100%; opacity:.56; mask-image:linear-gradient(90deg,transparent,black 40%); }
+.airmail, .post-plane { touch-action:none; cursor:grab; }
+.airmail, .post-flight { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.airmail.held, .post-flight.held, .post-flight.held .post-plane { cursor:grabbing; }
+.return-trail { fill:none; stroke:currentColor; stroke-width:1.5; stroke-dasharray:4 7; stroke-linecap:round; pointer-events:none; }
+.flight:has(.loose) .route { overflow:visible; mask-image:none; }
+.flight:has(.loose) { z-index:5; }
+.hero:has(.airmail.loose) { overflow:visible; z-index:10; }
+.contact__intro:has(.loose) { position:relative; z-index:10; }
+.airmail.held svg, .post-flight.held .post-plane { filter:drop-shadow(0 6px 5px #16273340); }
 .route-hit { pointer-events:stroke; cursor:pointer; }
 .flight:has(.route-hit:hover) .route { opacity:.85; }
 .airmail:not(.landed) svg { scale:var(--fold,1); transition:none; }

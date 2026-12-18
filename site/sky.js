@@ -46,17 +46,22 @@
     const total = path.getTotalLength();
     let position = 1, target = 1, frame = 0;
     trail.style.strokeDasharray = total+' '+total;
+    let lastPoint, lastAngle;
+    function heading(distance) {
+      const a = path.getPointAtLength(Math.max(0, distance - 2));
+      const b = path.getPointAtLength(Math.min(total, distance + 2));
+      return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+    }
     function drawAt(value, lift = 0) {
       position = value;
       const distance = total * value;
-      const point = path.getPointAtLength(distance);
-      const a = path.getPointAtLength(Math.max(0, distance - 2));
-      const b = path.getPointAtLength(Math.min(total, distance + 2));
-      const angle = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+      lastPoint=path.getPointAtLength(distance);
+      lastAngle=heading(distance);
       trail.style.strokeDashoffset = total - distance;
-      place(point,angle,lift);
+      place(lastPoint,lastAngle,lift);
     }
     function settle() {
+      clearLine();
       cancelAnimationFrame(frame);
       target=1;
       drawAt(1);
@@ -84,6 +89,8 @@
       tick(performance.now());
     }
     function replay() {
+      if(drag) return;
+      clearLine();
       if (reduced.matches) {
         settle();
         button.animate([{opacity:.45},{opacity:1}],{duration:240});
@@ -92,8 +99,109 @@
       // A second click while rewinding immediately sends it forward again.
       travel(target<1 ? 1 : .09);
     }
-    button.addEventListener('click',replay);
-    reduced.addEventListener('change',settle);
+    // Work in each illustration's own coordinates, including mirrored layouts.
+    const svg = path.ownerSVGElement;
+    const handle = button.querySelector('.post-plane') || button;
+    const line = document.createElementNS(svg.namespaceURI, 'path');
+    line.setAttribute('class','return-trail');
+    if (handle===button) svg.append(line);
+    else svg.insertBefore(line,handle);
+    let drag = null, suppressClick = false, samples;
+    function local(e) {
+      return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    }
+    function nearest(p) {
+      // Project onto short segments, so even the loop has a continuous landing point.
+      const n = 160;
+      samples ||= Array.from({length:n+1},(_,i)=>path.getPointAtLength(i*total/n));
+      let best=Infinity, at=0;
+      for(let i=0;i<n;i++) {
+        const a=samples[i], b=samples[i+1], x=b.x-a.x, y=b.y-a.y;
+        const f=clamp(((p.x-a.x)*x+(p.y-a.y)*y)/(x*x+y*y || 1));
+        const d=(p.x-a.x-f*x)**2+(p.y-a.y-f*y)**2;
+        if(d<best) {best=d; at=(i+f)/n;}
+      }
+      return at;
+    }
+    function clearLine() {
+      line.removeAttribute('d');
+      button.classList.remove('loose','held');
+    }
+    function guide(p, angle, lift) {
+      const a=path.getPointAtLength(total*position);
+      const bend=Math.min(65, Math.hypot(p.x-a.x,p.y-a.y)*.24);
+      line.setAttribute('d','M'+a.x+' '+a.y+' Q'+((a.x+p.x)/2)+' '+((a.y+p.y)/2+bend)+' '+p.x+' '+p.y);
+      place(p,angle,lift);
+      lastPoint=p;
+      lastAngle=angle;
+    }
+    function returnToPath() {
+      if(reduced.matches) { settle(); return; }
+      const p=lastPoint, bank=lastAngle;
+      const goal=path.getPointAtLength(position*total);
+      const angle=heading(position*total);
+      const turn=((angle-bank+540)%360)-180;
+      const distance=Math.hypot(goal.x-p.x,goal.y-p.y);
+      const arc=Math.min(70,distance*.24);
+      const start=performance.now(), duration=320+Math.min(430,distance*1.25);
+      function glide(now) {
+        const t=clamp((now-start)/duration), u=1-(1-t)**3;
+        guide({x:p.x+(goal.x-p.x)*u,y:p.y+(goal.y-p.y)*u-4*arc*u*(1-u)},bank+turn*u,1-u);
+        if(t<1) frame=requestAnimationFrame(glide);
+        else {
+          clearLine();
+          if(position>.998) settle();
+          else travel(1);
+        }
+      }
+      frame=requestAnimationFrame(glide);
+    }
+    button.addEventListener('pointerdown', e=>{
+      if(drag || e.button!==0 || !e.isPrimary) return;
+      suppressClick=false;
+      if(handle!==button && !handle.contains(e.target) && e.pointerType!=='mouse') return;
+      button.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(frame);
+      const p=local(e);
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:lastPoint.x-p.x,dy:lastPoint.y-p.y,
+        angle:lastAngle, moved:false};
+      button.classList.add('held');
+    });
+    button.addEventListener('pointermove',e=>{
+      if(!drag || e.pointerId!==drag.id) return;
+      if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
+      drag.moved=true;
+      button.classList.remove('landed');
+      button.classList.add('loose');
+      button.style.opacity=1;
+      const p=local(e);
+      p.x+=drag.dx; p.y+=drag.dy;
+      const tilt=Math.max(-20,Math.min(20,(p.x-lastPoint.x)*.6+(p.y-lastPoint.y)*.45));
+      drag.angle+=(-26+tilt-drag.angle)*.22;
+      position=nearest(p);
+      trail.style.strokeDashoffset=total*(1-position);
+      guide(p,drag.angle,1);
+    });
+    function release(e) {
+      if(!drag || (e.pointerId!==undefined && drag.id!==e.pointerId)) return;
+      const {id,moved}=drag;
+      drag=null;
+      button.classList.remove('held');
+      if(button.hasPointerCapture(id)) button.releasePointerCapture(id);
+      suppressClick=moved;
+      if(moved) returnToPath();
+      else if(e.type!=='pointerup') settle();
+    }
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,release);
+    window.addEventListener('blur',release);
+    button.addEventListener('keydown',e=>{ if(e.key==='Escape' && drag) release(e); });
+    button.addEventListener('click',e=>{
+      if(suppressClick && e.detail!==0) {suppressClick=false;return;}
+      replay();
+    });
+
+
+    reduced.addEventListener('change',()=>{if (!drag) settle();});
     if (arrive && !reduced.matches) { position=0; travel(1,true); }
     else settle();
     return replay;
