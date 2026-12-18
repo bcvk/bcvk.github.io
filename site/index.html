@@ -94,8 +94,9 @@
           <mask id="wake"><use href="#airpath" stroke="white" stroke-width="6"/></mask>
         </defs>
         <use href="#airpath" mask="url(#wake)" stroke="currentColor" stroke-width="1.75" stroke-dasharray="5 7" stroke-linecap="round"/>
+        <use href="#airpath" class="route-hit" stroke="transparent" stroke-width="20"/>
       </svg>
-      <button class="airmail" type="button" data-post aria-label="Create a postcard" data-i18n-aria="post.create" title="Create a postcard" data-i18n-title="post.create">
+      <button class="airmail" type="button" aria-label="Fly the paper plane" data-i18n-aria="post.fly">
         <svg aria-hidden="true" viewBox="0 0 68 54" stroke-linejoin="round">
           <path d="M2 14 65 3 26 49l-5-21Z" fill="#ffebcf" stroke="#172c40" stroke-width="2"/>
           <path d="M21 28 65 3 26 49Z" fill="#bc4824" stroke="#172c40" stroke-width="2"/>
@@ -373,10 +374,18 @@
         <a class="link" data-ev="github" href="https://github.com/bcvk" rel="me noopener" target="_blank">GitHub</a>
         <button class="link" type="button" data-action="vcard" data-i18n="contact.vcard">Add me to contacts</button>
       </div>
-      <svg class="post-flight" viewBox="0 0 400 150" aria-hidden="true">
-        <path d="M4 93C99 164 214 30 136 36S144 223 303 57" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 6"/>
+      <button class="post-flight" type="button" aria-label="Fly the paper plane" data-i18n-aria="post.fly" hidden>
+        <svg viewBox="0 0 400 150" aria-hidden="true">
+          <defs>
+            <path id="mailpath" d="M4 93C99 164 214 30 136 36S144 223 324 47"/>
+            <mask id="mailwake"><use href="#mailpath" fill="none" stroke="white" stroke-width="6"/></mask>
+          </defs>
+          <use class="mail-trail" href="#mailpath" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 6" mask="url(#mailwake)"/>
+          <g class="post-plane">
         <g><path fill="#e4582a" d="M266 40L382 9l-72 77-5-34Z"/><path fill="#ffaf62" d="M305 52l77-43-63 50-9 27Z"/><path fill="#f06e36" d="M319 59l63-50-35 74Z"/></g>
-      </svg>
+          </g>
+        </svg>
+      </button>
     </div>
     <form class="composer" data-composer novalidate>
       <fieldset class="composer__reasons">

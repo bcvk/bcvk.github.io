@@ -124,7 +124,12 @@
 .contact{grid-template-columns: .87fr 1.3fr;gap:6%;align-items:center}
 .contact__title{font-size:clamp(45px,6vw,88px);overflow-wrap:normal;hyphens:auto}
 .contact__intro p{max-width:35ch;line-height:1.65}
-.post-flight{width:90%;max-width:380px;display:block;margin:24px 0 0;color:var(--blue)}
+.post-flight{width:90%;max-width:380px;display:block;margin:24px 0 0;color:var(--blue);border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.post-flight svg{width:100%;display:block;overflow:visible}
+.post-plane>g{transform-box:fill-box;transform-origin:center;transition:scale .28s var(--ease)}
+.post-flight.landed:is(:hover,:focus-visible) .post-plane>g{scale:1.1}
+.post-flight:focus-visible{outline-offset:4px;border-radius:14px}
+[dir=rtl] .post-flight svg{transform:scaleX(-1)}
 form.composer{position:relative;gap:21px;padding-top:36px;min-width:0}
 form.composer:before{content:'';height:7px;position:absolute;inset:0 0 auto;background:repeating-linear-gradient(125deg,#dc542f 0 20px,transparent 20px 32px,#35628a 32px 52px,transparent 52px 64px)}
 .composer__reasons{min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,20px)}
@@ -182,7 +187,7 @@ form.composer:before{content:'';height:7px;position:absolute;inset:0 0 auto;back
  .atlas .map__scale{display:none}
  .contact{grid-template-columns:minmax(0,1fr);gap:32px}
  .contact__intro p{max-width:60ch}
- .post-flight{display:none}
+ .post-flight{width:70%;max-width:280px;margin:12px auto -10px}
 }
 @media(max-width:600px){
  :is(#demo,#path,#visits,#contact){scroll-margin-top:-20px}
@@ -243,8 +248,8 @@ form.composer:before{content:'';height:7px;position:absolute;inset:0 0 auto;back
 @media(prefers-reduced-motion:no-preference){
  .tickets button,.atlas .visits__top i{animation:slideIn .42s var(--ease)}
  .atlas .visits__top i{transform-origin:left;animation-name:growBar;animation-duration:1s}
- .post-flight path:first-child{animation:sendTrail 1.3s linear infinite}
- .post-flight g{animation:flyPaper 4s ease-in-out infinite}
+ .post-flight .mail-trail{animation:sendTrail 1.3s linear infinite}
+ .post-flight.landed .post-plane>g{animation:flyPaper 4s ease-in-out infinite}
  .postage:has(input:checked):after,.letter:not([hidden]),.path__panel.swap .career-role{animation:slideIn .5s var(--ease)}
  .lanes .miss{animation:wrongLane .32s}
  .lanes .hit{animation:gotIt .55s}

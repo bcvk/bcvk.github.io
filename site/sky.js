@@ -10,7 +10,6 @@
   const {T} = JSON.parse($('#bp-data').textContent);
   const dark = () => root.dataset.theme === 'dark';
   const plane = $('.airmail'), route = $('#airpath'), mask = $('#wake use');
-  const length = route.getTotalLength();
   const dialog = $('.stationery');
   const TAU = 2 * Math.PI;
   const clamp = n => Math.min(1, Math.max(0,n));
@@ -38,29 +37,82 @@
   fit();
   const resizer = new ResizeObserver(fit);
   resizer.observe(hero); resizer.observe(sky);
-  const flight = $('.flight');
-  flight.hidden = false;
-  mask.style.strokeDasharray = length+' '+length;
-  function fly() {
-    const start = performance.now() + 380;
-    plane.classList.remove('landed');
-    function frame(now) {
-      const u = reduced.matches ? 1 : clamp((now-start)/2500);
-      const progress = u<.7 ? u/.85 : 1 - Math.pow(1-u,2)/.51;
-      const d = progress*length;
-      const a = route.getPointAtLength(d), b = route.getPointAtLength(Math.max(0,d-2));
-      mask.style.strokeDashoffset = length - d;
-      plane.style.left = a.x/3.6+'%';
-      plane.style.top = a.y/1.1+'%';
-      plane.style.opacity = clamp(u*7);
-      const bearing = Math.atan2(a.y-b.y, a.x-b.x)*180/Math.PI;
-      plane.style.setProperty('--bank', (bearing+21)+'deg');
-      if (u<1) requestAnimationFrame(frame);
-      else plane.classList.add('landed');
+  const flight = $('.flight'), mailFlight = $('.post-flight');
+  flight.hidden = mailFlight.hidden = false;
+
+  // The two illustrations use their own SVG coordinates. Advance the plane
+  // and the reveal mask together using distance along the same curve.
+  function paperFlight(button, path, trail, place, arrive = false) {
+    const total = path.getTotalLength();
+    let position = 1, target = 1, frame = 0;
+    trail.style.strokeDasharray = total+' '+total;
+    function drawAt(value, lift = 0) {
+      position = value;
+      const distance = total * value;
+      const point = path.getPointAtLength(distance);
+      const a = path.getPointAtLength(Math.max(0, distance - 2));
+      const b = path.getPointAtLength(Math.min(total, distance + 2));
+      const angle = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+      trail.style.strokeDashoffset = total - distance;
+      place(point,angle,lift);
     }
-    frame(start-380);
+    function settle() {
+      cancelAnimationFrame(frame);
+      target=1;
+      drawAt(1);
+      button.style.opacity=1;
+      button.classList.add('landed');
+    }
+    function travel(to, intro = false) {
+      cancelAnimationFrame(frame);
+      button.classList.remove('landed');
+      button.style.opacity=1;
+      target=to;
+      const start = performance.now() + (intro ? 380 : 0);
+      const from = position;
+      const duration = intro ? 2500 : 220 + (to < from ? 900 : 1170) * Math.abs(to - from);
+      function tick(now) {
+        if (reduced.matches) { settle(); return; }
+        const t=clamp((now-start)/duration);
+        const ease=intro ? (t<.7 ? t/.85 : 1-(1-t)**2/.51) : .5-.5*Math.cos(Math.PI*t);
+        drawAt(from+(to-from)*ease, intro ? 0 : Math.sin(t*Math.PI)*(to<from ? -1 : 1));
+        if (intro) button.style.opacity=clamp(t*7);
+        if (t<1) frame=requestAnimationFrame(tick);
+        else if (to<1) travel(1);
+        else settle();
+      }
+      tick(performance.now());
+    }
+    function replay() {
+      if (reduced.matches) {
+        settle();
+        button.animate([{opacity:.45},{opacity:1}],{duration:240});
+        return;
+      }
+      // A second click while rewinding immediately sends it forward again.
+      travel(target<1 ? 1 : .09);
+    }
+    button.addEventListener('click',replay);
+    reduced.addEventListener('change',settle);
+    if (arrive && !reduced.matches) { position=0; travel(1,true); }
+    else settle();
+    return replay;
   }
-  fly();
+
+  const rewind = paperFlight(plane,route,mask,(point,angle,lift) => {
+    plane.style.left=point.x/3.6+'%';
+    plane.style.top=point.y/1.1+'%';
+    plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
+    plane.style.setProperty('--fold',1+lift*.12);
+  },true);
+  $('.route-hit').addEventListener('click',rewind);
+
+  const glider = $('.post-plane');
+  paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift) => {
+    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+(1+lift*.12)+') translate(-324 -47)');
+  });
+
+
 
   // A seeded sky stays in place through a theme change.
   let seed = 1937;

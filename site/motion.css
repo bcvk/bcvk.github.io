@@ -12,9 +12,12 @@
 .flight { position:absolute; top:max(84px,6.3vw); left:32%; width:min(29vw,490px); aspect-ratio:36/11; pointer-events:none; direction:ltr; }
 [dir=rtl] .flight { left:auto; right:32%; transform:scaleX(-1); }
 .route { display:block; width:100%; height:100%; opacity:.56; mask-image:linear-gradient(90deg,transparent,black 40%); }
+.route-hit { pointer-events:stroke; cursor:pointer; }
+.flight:has(.route-hit:hover) .route { opacity:.85; }
+.airmail:not(.landed) svg { scale:var(--fold,1); transition:none; }
 .airmail { left:91.667%; top:25.45%; width:max(46px,17%); aspect-ratio:1; pointer-events:auto; }
 .airmail svg { width:94%; overflow:visible; transform:rotate(var(--bank,0deg)); filter:drop-shadow(1px 5px 3px #58210420); transition:scale .4s var(--ease); }
-.airmail:is(:hover,:focus-visible) svg { scale:1.22; }
+.airmail.landed:is(:hover,:focus-visible) svg { scale:1.22; }
 [data-theme=dark] .airmail svg { filter:drop-shadow(0 0 1px #ffead0) drop-shadow(0 0 10px #ff99503d); }
 .post-open { position:absolute; bottom:26px; inset-inline-start:var(--edge); min-height:38px; display:inline-flex; align-items:center; gap:9px; font:550 13px/1.2 var(--text); color:#fff9e9; border-radius:40px; border:1px solid #ffffff60; background:#0a1a32d4; backdrop-filter:blur(10px); padding:9px 16px; transition:transform .3s,background .3s; }
 .post-open:is(:hover,:focus-visible) { background:#142f50; transform:translateY(-3px); }
