@@ -135,6 +135,66 @@
       lastPoint=p;
       lastAngle=angle;
     }
+    // Estimate release velocity in CSS pixels/ms, independent of SVG size or mirroring.
+    function remember(e) {
+      const points=drag.history;
+      points.push({x:e.clientX,y:e.clientY,t:e.timeStamp});
+      while(points.length>2 && points[1].t<e.timeStamp-85) points.shift();
+    }
+    function momentum(e) {
+      const points=drag.history, last=points.at(-1);
+      if (reduced.matches || e.type!=='pointerup' || e.timeStamp-last.t>85) return null;
+      const first=points.find(p=>p.t>=e.timeStamp-100 && p.t<=e.timeStamp-32) || points.at(-2);
+      if (!first) return null;
+      const dx=e.clientX-first.x, dy=e.clientY-first.y;
+      const length=Math.hypot(dx,dy), speed=length/Math.max(16,e.timeStamp-first.t);
+      if (length<10 || speed<.38) return null;
+
+      const matrix=svg.getScreenCTM();
+      const center=new DOMPoint(lastPoint.x,lastPoint.y).matrixTransform(matrix);
+      const rect=handle.getBoundingClientRect();
+      const margin=Math.max(rect.width,rect.height)*.54;
+      const vx=dx/length, vy=dy/length;
+      const room=(c,v,low,high)=>Math.abs(v)<.001 ? Infinity : ((v>0?high:low)-c)/v;
+      const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
+      const range=Math.min(maxRange*(1-Math.exp(-1.1*(speed-.32))),
+        room(center.x,vx,margin,root.clientWidth-margin),
+        room(center.y,vy,margin,innerHeight-margin));
+      if (range<8) return null;
+      const tip=new DOMPoint(center.x+vx*range,center.y+vy*range).matrixTransform(matrix.inverse());
+      return {tip, duration:210+Math.min(260,range*1.6)};
+    }
+    function finishReturn() {
+      clearLine();
+      if(position>.998) settle();
+      else travel(1);
+    }
+    function coast({tip,duration}) {
+      const start=performance.now(), p=lastPoint, initial=position;
+      const end=nearest(tip), goal=path.getPointAtLength(end*total);
+      const dx=tip.x-p.x, dy=tip.y-p.y;
+      const headingOut=Math.atan2(dy,dx)*180/Math.PI;
+      const turn=(from,to)=>((to-from+540)%360)-180;
+      const bank=lastAngle, out=bank+turn(bank,headingOut);
+      const landing=turn(out,heading(end*total));
+      const homeTime=420+Math.min(450,Math.hypot(goal.x-tip.x,goal.y-tip.y)*1.1);
+      const smooth=t=>t*t*(3-2*t);
+      // Start steering while there is still forward speed, without a stop at the tip.
+      function step(now) {
+        const ms=now-start;
+        const t=clamp(ms/duration), u=1-(1-t)**2;
+        const v=smooth(clamp((ms-duration*.66)/homeTime));
+        const x=p.x+dx*u, y=p.y+dy*u;
+        const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17);
+        position=initial+(end-initial)*smooth(t);
+        trail.style.strokeDashoffset=total*(1-position);
+        guide({x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift},
+          bank+(out-bank)*smooth(clamp(ms/155))+landing*v,1-v);
+        if(v<1) frame=requestAnimationFrame(step);
+        else finishReturn();
+      }
+      frame=requestAnimationFrame(step);
+    }
     function returnToPath() {
       if(reduced.matches) { settle(); return; }
       const p=lastPoint, bank=lastAngle;
@@ -148,11 +208,7 @@
         const t=clamp((now-start)/duration), u=1-(1-t)**3;
         guide({x:p.x+(goal.x-p.x)*u,y:p.y+(goal.y-p.y)*u-4*arc*u*(1-u)},bank+turn*u,1-u);
         if(t<1) frame=requestAnimationFrame(glide);
-        else {
-          clearLine();
-          if(position>.998) settle();
-          else travel(1);
-        }
+        else finishReturn();
       }
       frame=requestAnimationFrame(glide);
     }
@@ -164,11 +220,13 @@
       cancelAnimationFrame(frame);
       const p=local(e);
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:lastPoint.x-p.x,dy:lastPoint.y-p.y,
-        angle:lastAngle, moved:false};
+        angle:lastAngle, moved:false,history:[]};
+      remember(e);
       button.classList.add('held');
     });
     button.addEventListener('pointermove',e=>{
       if(!drag || e.pointerId!==drag.id) return;
+      remember(e);
       if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
       drag.moved=true;
       button.classList.remove('landed');
@@ -185,11 +243,13 @@
     function release(e) {
       if(!drag || (e.pointerId!==undefined && drag.id!==e.pointerId)) return;
       const {id,moved}=drag;
+      const launch=moved && momentum(e);
       drag=null;
       button.classList.remove('held');
       if(button.hasPointerCapture(id)) button.releasePointerCapture(id);
       suppressClick=moved;
-      if(moved) returnToPath();
+      if(launch) coast(launch);
+      else if(moved) returnToPath();
       else if(e.type!=='pointerup') settle();
     }
     for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,release);
