@@ -42,7 +42,7 @@
 
   // The two illustrations use their own SVG coordinates. Advance the plane
   // and the reveal mask together using distance along the same curve.
-  function paperFlight(button, path, trail, place, arrive = false, beginImpacts) {
+  function paperFlight(button, path, trail, place, heroFlight = false, beginImpacts) {
     const total = path.getTotalLength();
     let position = 1, target = 1, frame = 0;
     trail.style.strokeDasharray = total+' '+total;
@@ -75,7 +75,7 @@
       target=to;
       const start = performance.now() + (intro ? 380 : 0);
       const from = position;
-      const duration = intro ? 3800 : 220 + (to < from ? 900 : (arrive ? 2660 : 1170)) * Math.abs(to - from);
+      const duration = intro ? 3800 : 220 + (to < from ? 900 : (heroFlight ? 2660 : 1170)) * Math.abs(to - from);
       function tick(now) {
         if (reduced.matches) { settle(); return; }
         const t=clamp((now-start)/duration);
@@ -150,7 +150,10 @@
       const length=Math.hypot(dx,dy), speed=length/Math.max(16,e.timeStamp-first.t);
       if (length<10 || speed<.38) return null;
       const maxRange=Math.min(215,innerWidth*.27,innerHeight*.27);
-      return flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
+      const plan=flightPlan(dx/length,dy/length,maxRange*(1-Math.exp(-1.1*(speed-.32))));
+      if (!heroFlight) return plan;
+      // Even a throw against the viewport edge should retrace both initials.
+      return {...(plan || {tip:lastPoint,duration:0}), retrace:true};
     }
     function flightPlan(vx,vy,rangeLimit) {
       const matrix=svg.getScreenCTM();
@@ -195,31 +198,37 @@
       if(position>.998) settle();
       else travel(1);
     }
-    function coast({tip,duration,roll=0}, impact) {
+    function coast({tip,duration,roll=0,retrace=false}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
-      const end=nearest(tip), goal=path.getPointAtLength(end*total);
+      // On narrow screens skip just the faded lead-in to keep the wing on screen.
+      const end=retrace ? (svg.getBoundingClientRect().left < handle.offsetWidth/2 ? .06 : 0) : nearest(tip);
+      const goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
-      const headingOut=Math.atan2(dy,dx)*180/Math.PI;
-      const turn=(from,to)=>((to-from+540)%360)-180;
+      const headingOut=duration ? Math.atan2(dy,dx)*180/Math.PI : lastAngle;
+      const turn=(from,to)=>to-from-360*Math.round((to-from)/360);
       const bank=lastAngle, out=bank+turn(bank,headingOut);
-      const landing=turn(out,heading(end*total));
-      const homeTime=420+Math.min(450,Math.hypot(goal.x-tip.x,goal.y-tip.y)*1.1);
+      const homeDistance=Math.hypot(goal.x-tip.x,goal.y-tip.y);
+      // Face the start on the long leg back, then bank into the first stroke.
+      const back=retrace && homeDistance>50 ? turn(out,Math.atan2(goal.y-tip.y,goal.x-tip.x)*180/Math.PI) : 0;
+      const landing=turn(out+back,heading(end*total));
+      const homeTime=420+Math.min(450,homeDistance*1.1);
       const smooth=t=>t*t*(3-2*t);
       // Start steering while there is still forward speed, without a stop at the tip.
       function step(now) {
         const ms=now-start;
-        const t=clamp(ms/duration), u=1-(1-t)**2;
-        const v=smooth(clamp((ms-duration*.66)/homeTime));
+        const t=duration ? clamp(ms/duration) : 1, u=1-(1-t)**2;
+        const home=clamp((ms-duration*.66)/homeTime), v=smooth(home);
         const x=p.x+dx*u, y=p.y+dy*u;
         const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17)*(roll ? -1 : 1);
-        position=initial+(end-initial)*smooth(t);
+        position=initial+(end-initial)*(retrace ? v : smooth(t));
         trail.style.strokeDashoffset=total*(1-position);
         const next = {x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift};
         // The return curve blends into the throw. Stop checking for contact
         // as soon as the plane turns back, even if it crosses the name again.
         if (t >= 1 || (next.x-lastPoint.x)*dx + (next.y-lastPoint.y)*dy < 0) impact = null;
         const wobble = roll*Math.sin(ms/82)*Math.exp(-ms/330)*(1-v);
-        guide(next,bank+(out-bank)*smooth(clamp(ms/155))+landing*v+wobble,1-v);
+        const steering=back ? back*smooth(clamp(home/.36))+landing*smooth(clamp((home-.66)/.34)) : landing*v;
+        guide(next,bank+(out-bank)*smooth(clamp(ms/155))+steering+wobble,1-v);
         impact?.(now);
         if(v<1) frame=requestAnimationFrame(step);
         else finishReturn();
@@ -294,7 +303,7 @@
 
 
     reduced.addEventListener('change',()=>{if (!drag) settle();});
-    if (arrive && !reduced.matches) { position=0; travel(1,true); }
+    if (heroFlight && !reduced.matches) { position=0; travel(1,true); }
     else settle();
     return {replay,deflect};
   }
