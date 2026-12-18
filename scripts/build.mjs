@@ -102,8 +102,17 @@ function minifyJs(js) {
 // The hero canvas and flight path depend on motion.css for their layout.
 // Ship home styles together so they arrive in order, without a partially styled hero.
 const homeStyles = ['styles.css', 'ankara.css', 'motion.css', 'studio.css'];
-fs.writeFileSync(path.join(OUT, 'home.css'),
-  homeStyles.map(file => fs.readFileSync(path.join(OUT, file), 'utf8')).join('\n'));
+const homeFonts = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/home-fonts.json'), 'utf8'));
+const homeCss = homeStyles.map(file => fs.readFileSync(path.join(OUT, file), 'utf8')).join('\n');
+// Keep the original face descriptors, including stretch and variable weights.
+// Disjoint ranges avoid downloading the full face for the same characters.
+fs.writeFileSync(path.join(OUT, 'home.css'), homeCss.replace(/@font-face\s*\{[^}]*\}/g, face => {
+  const name = face.match(/\/fonts\/([\w-]+\.woff2)/)?.[1];
+  const split = homeFonts[name];
+  if (!split) return face;
+  const withRange = range => face.replace(/unicode-range:[^;]+;/, `unicode-range: ${range};`);
+  return withRange(split.primary).replace(name, split.file) + '\n' + withRange(split.fallback);
+}));
 const hashes = {};
 for (const f of fs.readdirSync(OUT)) {
   if (!/\.(js|css)$/.test(f)) continue;
@@ -121,7 +130,16 @@ const preload = files => files.map(file =>
   `</${file}?v=${hashes[file]}>; rel=preload; as=${file.endsWith('.css') ? 'style' : 'script'}`
 ).join(', ');
 const sharedHints = preload(['boot.js', 'styles.css', 'ankara.css']);
-const homeHints = preload(['boot.js', 'home.css']);
+const homeHints = preload(['home.css']);
+// Discover the correct theme image during HTML parsing, without waiting on
+// a synchronous request. Only this exact build of boot.js can run inline.
+const homeBoot = fs.readFileSync(path.join(OUT, 'boot.js'), 'utf8').replace(/\r\n?/g, '\n');
+if (/<\/script/i.test(homeBoot)) throw new Error('Unsafe closing tag in boot.js');
+const bootHash = crypto.createHash('sha256').update(homeBoot).digest('base64');
+const headersFile = path.join(OUT, '_headers');
+const policy = fs.readFileSync(headersFile, 'utf8');
+if (!policy.includes("script-src 'self'")) throw new Error('Missing script policy');
+fs.writeFileSync(headersFile, policy.replace("script-src 'self'", `script-src 'self' 'sha256-${bootHash}'`));
 const homeRoutes = new Set(LANGS.map(({ code }) => homePath(code)));
 const headerRules = publicRoutes.map(route =>
   `${route}\n  Cache-Control: public, max-age=0, must-revalidate\n  Link: ${homeRoutes.has(route) ? homeHints : sharedHints}\n`
@@ -171,7 +189,7 @@ function headTags({ lang, title, description, canonical, pathOf, image, type = '
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="${SITE}${canonical}">
 ${alternatesFor(pathOf)}
-<script src="/boot.js?v=1"${type === 'profile' ? ' data-home' : ''}></script>
+${type === 'profile' ? `<script data-home>${homeBoot}</script>` : '<script src="/boot.js?v=1"></script>'}
 <meta name="theme-color" content="#ffebcc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101f34" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="${type}">

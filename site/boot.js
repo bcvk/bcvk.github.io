@@ -74,7 +74,7 @@
     var size = matchMedia('(max-width:760px)').matches ? 'mobile' : 'wide';
     art.href = '/assets/art/ankara-' + (theme === 'dark' ? 'night' : 'day') + '-' + size + '.avif';
     document.head.appendChild(art);
-    fonts.push('newsreader-latin-standard-normal', 'schibsted-grotesk-latin-wght-normal', 'bricolage-grotesque-latin-standard-normal');
+    fonts.push('schibsted-grotesk-core', 'newsreader-core', 'bricolage-grotesque-core');
   }
   // Keep less common extended characters available via the CSS fallback.
   if (lang === 'tr' || lang === 'pl') {
