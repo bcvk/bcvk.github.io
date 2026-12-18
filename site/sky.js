@@ -42,7 +42,7 @@
 
   // The two illustrations use their own SVG coordinates. Advance the plane
   // and the reveal mask together using distance along the same curve.
-  function paperFlight(button, path, trail, place, arrive = false) {
+  function paperFlight(button, path, trail, place, arrive = false, beginImpacts) {
     const total = path.getTotalLength();
     let position = 1, target = 1, frame = 0;
     trail.style.strokeDasharray = total+' '+total;
@@ -169,7 +169,7 @@
       if(position>.998) settle();
       else travel(1);
     }
-    function coast({tip,duration}) {
+    function coast({tip,duration}, impact) {
       const start=performance.now(), p=lastPoint, initial=position;
       const end=nearest(tip), goal=path.getPointAtLength(end*total);
       const dx=tip.x-p.x, dy=tip.y-p.y;
@@ -188,8 +188,12 @@
         const lift=4*v*(1-v)*Math.min(45,Math.abs(goal.x-tip.x)*.17);
         position=initial+(end-initial)*smooth(t);
         trail.style.strokeDashoffset=total*(1-position);
-        guide({x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift},
-          bank+(out-bank)*smooth(clamp(ms/155))+landing*v,1-v);
+        const next = {x:x+(goal.x-x)*v,y:y+(goal.y-y)*v-lift};
+        // The return curve blends into the throw. Stop checking for contact
+        // as soon as the plane turns back, even if it crosses the name again.
+        if (t >= 1 || (next.x-lastPoint.x)*dx + (next.y-lastPoint.y)*dy < 0) impact = null;
+        guide(next,bank+(out-bank)*smooth(clamp(ms/155))+landing*v,1-v);
+        impact?.(now);
         if(v<1) frame=requestAnimationFrame(step);
         else finishReturn();
       }
@@ -220,7 +224,7 @@
       cancelAnimationFrame(frame);
       const p=local(e);
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:lastPoint.x-p.x,dy:lastPoint.y-p.y,
-        angle:lastAngle, moved:false,history:[]};
+        angle:lastAngle, moved:false,history:[],impact:!reduced.matches ? beginImpacts?.(e.timeStamp) : null};
       remember(e);
       button.classList.add('held');
     });
@@ -239,16 +243,17 @@
       position=nearest(p);
       trail.style.strokeDashoffset=total*(1-position);
       guide(p,drag.angle,1);
+      drag.impact?.(e.timeStamp);
     });
     function release(e) {
       if(!drag || (e.pointerId!==undefined && drag.id!==e.pointerId)) return;
-      const {id,moved}=drag;
+      const {id,moved,impact}=drag;
       const launch=moved && momentum(e);
       drag=null;
       button.classList.remove('held');
       if(button.hasPointerCapture(id)) button.releasePointerCapture(id);
       suppressClick=moved;
-      if(launch) coast(launch);
+      if(launch) coast(launch,impact);
       else if(moved) returnToPath();
       else if(e.type!=='pointerup') settle();
     }
@@ -267,12 +272,13 @@
     return replay;
   }
 
+  const beginNameImpacts = playName();
   const rewind = paperFlight(plane,route,mask,(point,angle,lift) => {
     plane.style.left=point.x/3.6+'%';
     plane.style.top=point.y/1.1+'%';
     plane.style.setProperty('--bank',(angle+21+lift*8)+'deg');
     plane.style.setProperty('--fold',1+lift*.12);
-  },true);
+  },true,beginNameImpacts);
   $('.route-hit').addEventListener('click',rewind);
 
   const glider = $('.post-plane');
@@ -317,9 +323,9 @@
         { transform:'none' }
       ], duration, delay);
     }
-    // Pad each glyph's ink by the radius of the dot. The empty space around
-    // a letter (and between the two words) is not a collision surface.
-    function makeImpacts() {
+    // Pad the ink by the contact radius. Empty space around each letter
+    // stays passable for both the dot and the plane.
+    function makeImpacts(planeRadius = 0) {
       const h = button.offsetHeight, cell = Math.ceil(h * 1.5);
       const sheet = document.createElement('canvas');
       sheet.width = cell * letters.length;
@@ -329,7 +335,7 @@
       ink.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
       ink.textAlign = 'left';
       const period = ink.measureText('.');
-      const radius = (period.actualBoundingBoxLeft + period.actualBoundingBoxRight) / 2 || h * .08;
+      const radius = planeRadius || (period.actualBoundingBoxLeft + period.actualBoundingBoxRight) / 2 || h * .08;
       // Ignore antialiased fringes where the resting dot almost touches the k.
       ink.lineWidth = radius * 1.6;
       ink.lineJoin = 'round';
@@ -349,41 +355,48 @@
       const originX = dot.offsetLeft + (period.actualBoundingBoxRight - period.actualBoundingBoxLeft) / 2;
       const originY = baseline + (period.actualBoundingBoxDescent - period.actualBoundingBoxAscent) / 2;
 
-      // Sweep the whole segment, even if a fast flick crossed several letters
-      // between pointer events. Each letter takes one impulse per throw.
-      return (x0,y0,x1,y1,speed) => {
-        const dx = x1-x0, dy = y1-y0, distance = Math.hypot(dx,dy);
-        if (distance < .25 || speed < .15 || reduced.matches || (x0 >= 0 && dx >= 0)) return;
-        const box = button.getBoundingClientRect();
-        const startX = box.left + originX + x0, startY = box.top + originY + y0;
-        const steps = Math.ceil(distance / 2);
+      // Test the whole distance between frames, including during fast throws.
+      function sweep(segments,dx,dy,speed) {
+        const distance = Math.hypot(dx,dy);
+        if (distance < .25 || speed < .15 || reduced.matches) return;
         const force = .35 + .65 * clamp(speed / 1.8);
         for (const target of targets) {
           if (target.hit) continue;
           const {el,i} = target, rect = el.getBoundingClientRect();
           const cx = rect.x + rect.width/2, cy = rect.y + rect.height/2;
-          if (Math.abs(startX + dx/2 - cx) > (Math.abs(dx)+cell)/2 ||
-              Math.abs(startY + dy/2 - cy) > (Math.abs(dy)+cell)/2) continue;
           const tx = getComputedStyle(el).transform;
           const rotation = tx === 'none' ? null : new DOMMatrixReadOnly(tx);
           const cos = rotation?.a ?? 1, sin = rotation?.b ?? 0;
-          for (let j=0; j<=steps; j++) {
-            const x = startX + dx*j/steps - cx, y = startY + dy*j/steps - cy;
-            const u = Math.floor(cell/2 + cos*x + sin*y);
-            const v = Math.floor(cell/2 - sin*x + cos*y);
-            if (u<0 || u>=cell || v<0 || v>=cell || mask[(v*sheet.width + i*cell + u)*4+3] < 64) continue;
-            target.hit = true;
-            const side = i%2 ? 1 : -1;
-            const along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
-            const push = h*force/distance;
-            const ax = (dx*along - dy*across) * push;
-            const ay = (dy*along + dx*across) * push;
-            const margin = rect.width/2 + radius;
-            kick(el, limit(ax, margin-cx, innerWidth-margin-cx), limit(ay,-h*.82,h*.48),
-              side * (18 + 32*force), 680 + 290*force + 30*(i%3));
-            break;
-          }
+          const hit = segments.some(({x:x0,y:y0,dx,dy}) => {
+            if (Math.abs(x0 + dx/2 - cx) > (Math.abs(dx)+cell)/2 ||
+                Math.abs(y0 + dy/2 - cy) > (Math.abs(dy)+cell)/2) return false;
+            const steps = Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+            for (let j=0; j<=steps; j++) {
+              const x = x0 + dx*j/steps - cx, y = y0 + dy*j/steps - cy;
+              const u = Math.floor(cell/2 + cos*x + sin*y);
+              const v = Math.floor(cell/2 - sin*x + cos*y);
+              if (u>=0 && u<cell && v>=0 && v<cell && mask[(v*sheet.width + i*cell + u)*4+3] >= 64) return true;
+            }
+            return false;
+          });
+          if (!hit) continue;
+          target.hit = true;
+          const side = i%2 ? 1 : -1;
+          const along = .55 + .12*(i%3), across = side * (.34 + .07*(i%3));
+          const push = h*force/distance;
+          const ax = (dx*along - dy*across) * push;
+          const ay = (dy*along + dx*across) * push;
+          const margin = rect.width/2 + radius;
+          kick(el, limit(ax, margin-cx, innerWidth-margin-cx), limit(ay,-h*.82,h*.48),
+            side * (18 + 32*force), 680 + 290*force + 30*(i%3));
         }
+      }
+      if (planeRadius) return sweep;
+      return (x0,y0,x1,y1,speed) => {
+        const dx = x1-x0, dy = y1-y0;
+        if (x0 >= 0 && dx >= 0) return;
+        const box = button.getBoundingClientRect();
+        sweep([{x:box.left+originX+x0,y:box.top+originY+y0,dx,dy}],dx,dy,speed);
       };
     }
 
@@ -519,8 +532,40 @@
       for (const animation of motion.values()) animation.cancel();
       motion.clear();
     });
+    // Trace both wings in SVG coordinates, including the nose and tail.
+    // getScreenCTM accounts for the plane's bank, scale and RTL mirroring.
+    const wing = plane.querySelector('path');
+    const view = wing.ownerSVGElement.viewBox.baseVal;
+    const pivot = new DOMPoint(view.x + view.width/2, view.y + view.height/2);
+    let outline;
+    return function beginPlaneThrow(time) {
+      outline ||= [wing, plane.querySelector('path:nth-of-type(3)')].flatMap(path => {
+        const length = path.getTotalLength(), count = Math.ceil(length / 7);
+        return Array.from({length:count},(_,i) => path.getPointAtLength(length*i/count));
+      });
+      let previous = wing.getScreenCTM(), sweep;
+      return now => {
+        const current = wing.getScreenCTM();
+        if (!current || !previous || reduced.matches) return;
+        const from = pivot.matrixTransform(previous), to = pivot.matrixTransform(current);
+        const dx = to.x-from.x, dy = to.y-from.y;
+        const speed = Math.hypot(dx,dy) / Math.max(5,now-time);
+        const bounds = button.getBoundingClientRect();
+        const pad = Math.max(view.width,view.height)*Math.hypot(current.a,current.b) + bounds.height;
+        if (speed >= .15 && Math.max(from.x,to.x) >= bounds.left-pad && Math.min(from.x,to.x) <= bounds.right+pad &&
+            Math.max(from.y,to.y) >= bounds.top-pad && Math.min(from.y,to.y) <= bounds.bottom+pad) {
+          sweep ||= makeImpacts(5*Math.hypot(current.a,current.b));
+          const segments = outline.map(p => {
+            const a = p.matrixTransform(previous), b = p.matrixTransform(current);
+            return {x:a.x,y:a.y,dx:b.x-a.x,dy:b.y-a.y};
+          });
+          sweep(segments,dx,dy,speed);
+        }
+        previous = current;
+        time = now;
+      };
+    };
   }
-  playName();
 
   // A seeded sky stays in place through a theme change.
   let seed = 1937;
