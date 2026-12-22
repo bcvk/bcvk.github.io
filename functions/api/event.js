@@ -8,7 +8,7 @@ import { json, badOrigin, readJson, isJson } from '../_lib/http.js';
 import { siteLang } from '../_lib/langs.js';
 
 const VIEWS = ['work', 'path', 'projects', 'now', 'contact'];
-const CLICKS = ['cta-work', 'cta-contact', 'project-dash', 'project-chip', 'project-minik', 'project-tamga', 'tune', 'tune-send', 'booking', 'linkedin', 'github', 'contact-send'];
+const CLICKS = ['cta-work', 'cta-contact', 'project-dash', 'project-chip', 'project-minik', 'project-tamga', 'tune', 'tune-send', 'booking', 'linkedin', 'github', 'claude', 'contact-send'];
 export const EVENT_NAMES = new Set(['load', ...VIEWS.map((v) => 'view-' + v), ...CLICKS.map((c) => 'click-' + c)]);
 
 export async function onRequestPost({ request, env }) {

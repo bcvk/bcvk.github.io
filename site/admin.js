@@ -102,7 +102,7 @@
   const CHECK_NAMES = { database: 'Veritabanı', spotify: 'Spotify (dinlediğim)', spotifySearch: 'Spotify arama', email: 'Mail gönderimi', spamCheck: 'Spam kontrolü', privacyKeys: 'Gizlilik anahtarları', delivery: 'Mesaj teslimi' };
   const EVENT_LABELS = { load: 'Etkileşimli ziyaret', 'view-work': 'Ne yapıyorum görüldü', 'view-path': 'Yol görüldü', 'view-projects': 'Projeler görüldü', 'view-now': 'Şu sıralar görüldü', 'view-visits': 'Ziyaretçi haritası görüldü', 'view-contact': 'İletişim görüldü',
     'click-cta-work': 'Üstteki ana düğme', 'click-cta-contact': 'Üstteki "Bana yaz"', 'click-project-dash': 'Ekip araçları kartı', 'click-project-chip': 'Çipik kartı', 'click-project-minik': 'Minik Kalp kartı', 'click-project-tamga': 'Tamga kartı',
-    'click-tune': 'Şarkı öner düğmesi', 'click-tune-send': 'Şarkı önerisi gönder', 'click-booking': 'Görüşme ayarla', 'click-linkedin': 'LinkedIn', 'click-github': 'GitHub', 'click-contact-send': 'Mesaj gönder' };
+    'click-tune': 'Şarkı öner düğmesi', 'click-tune-send': 'Şarkı önerisi gönder', 'click-booking': 'Görüşme ayarla', 'click-linkedin': 'LinkedIn', 'click-github': 'GitHub', 'click-claude': 'Claude Explore', 'click-contact-send': 'Mesaj gönder' };
   loaders.overview = async (panel) => {
     const [d, st, sec] = await Promise.all([get('overview'), get('stats?days=30').catch(() => null), get('security').catch(() => null)]);
     if (sec) { const n = sec.day.filter((r) => BAD.has(r.kind)).reduce((a, r) => a + r.n, 0); $('[data-badge="security"]').textContent = n ? `(${n})` : ''; }

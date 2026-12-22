@@ -1320,6 +1320,7 @@
       ...projects,
       { label: 'LinkedIn', hint: 'linkedin.com/in/bcvk', run: () => window.open('https://linkedin.com/in/bcvk', '_blank', 'noopener') },
       { label: 'GitHub', hint: 'github.com/bcvk', run: () => window.open('https://github.com/bcvk', '_blank', 'noopener') },
+      { label: 'Claude Explore', hint: 'claude.ai/u/bu', run: () => window.open('https://claude.ai/u/bu', '_blank', 'noopener') },
       { label: t('cmd.biko'), hint: '🐐', run: biko },
       { label: t('cmd.top'), hint: '', run: () => scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' }) }
     ];

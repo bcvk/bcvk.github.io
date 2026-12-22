@@ -151,7 +151,7 @@ const headerRules = publicRoutes.map(route =>
 fs.appendFileSync(path.join(OUT, '_headers'), '\n' + headerRules.join('\n'));
 
 /* --------------------------------------------------------- shared bits */
-const SAME_AS = ['https://www.linkedin.com/in/bcvk', 'https://github.com/bcvk', 'https://minikkalp.app', 'https://littlepip.app', `https://apps.apple.com/app/id${APP_ID}`, 'https://usetamga.com'];
+const SAME_AS = ['https://www.linkedin.com/in/bcvk', 'https://github.com/bcvk', 'https://claude.ai/u/bu', 'https://minikkalp.app', 'https://littlepip.app', `https://apps.apple.com/app/id${APP_ID}`, 'https://usetamga.com'];
 const person = (lang) => ({
   '@type': 'Person', '@id': ME, name: 'Burak Çevik', alternateName: ['Burak Cevik', 'bcvk'],
   disambiguatingDescription: 'Customer support operations lead and Assistant Project Manager at ModSquad, based in Ankara, Türkiye. Maker of the iOS app Minik Kalp and of Tamga. Not the Turkish film director of the same name.',
@@ -545,6 +545,7 @@ const llmsLinks = `## Profiles and contact
 - Website: ${SITE}/
 - LinkedIn: https://www.linkedin.com/in/bcvk
 - GitHub: https://github.com/bcvk
+- Claude Explore: https://claude.ai/u/bu
 - Minik Kalp: https://minikkalp.app (App Store: https://apps.apple.com/app/id${APP_ID})
 - Tamga: https://usetamga.com
 - Email: hello@burak.pm
