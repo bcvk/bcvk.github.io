@@ -420,7 +420,8 @@
   function drag(e) {
     const p = local(e), time = e.timeStamp;
     if (!held) {
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      const dx = Math.abs(e.clientX - press.x), dy = Math.abs(e.clientY - press.y);
+      if (Math.hypot(dx, dy) < 6 || (e.pointerType === 'touch' && dy > dx)) return; // a finger going up or down scrolls
       dragged = true;
       const x = clamp(p.x - press.L.x, inset(press.L) + 4, press.L.w - inset(press.L) - 4) + press.L.x;
       held = { x, y: p.y, r: 4, a: 0, vx: 0, vy: 0, time, rolling: press.L };
@@ -447,6 +448,7 @@
     press = null;
     if (!held) return;
     const h = held, L = h.rolling; held = null;
+    if (e.type === 'pointercancel') { wake(); return; } // the browser took over to scroll
     if (L && add(L, h.x - L.x, h.r)) return;
     const still = e.type !== 'pointerup' || e.timeStamp - h.time > 90;
     if (L) crumble(h.x, h.y, h.r);
