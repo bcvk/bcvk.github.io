@@ -271,3 +271,13 @@ html:has(.stationery[open]) { overflow:hidden; }
   .machine { padding-top:14px; min-height:203px; }
   .print-settings { padding:14px; gap:10px; }
 }
+
+/* New Year snow, in season only (boot.js adds .winter). The room above the buttons fits a snowman,
+   and the same gap between rows keeps it off the first button where long labels wrap. */
+.winter .hero__actions { --snow-room:66px; position:relative; margin-top:var(--snow-room); row-gap:var(--snow-room); }
+.winter .hero__actions .btn:hover { transform:none; }
+.snow-canvas { position:absolute; pointer-events:none; }
+.snow-zone { position:absolute; padding:0; border:0; border-radius:16px; background:none; cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+.snow-zone:active { cursor:grabbing; }
+.snow-zone:focus-visible { outline-offset:-3px; }
+@media(max-width:1120px) { .winter .hero__actions { --snow-room:57px; } }

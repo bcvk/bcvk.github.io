@@ -75,6 +75,9 @@
     art.href = '/assets/art/ankara-' + (theme === 'dark' ? 'night' : 'day') + '-' + size + '.avif';
     document.head.appendChild(art);
     fonts.push('schibsted-grotesk-core', 'newsreader-core', 'bricolage-grotesque-core');
+    // New Year snow, 15 December to 7 January. Set before the first paint so nothing shifts.
+    var today = new Date(), day = (today.getMonth() + 1) * 100 + today.getDate();
+    if (day >= 1215 || day <= 107) root.classList.add('winter');
   }
   // Keep less common extended characters available via the CSS fallback.
   if (lang === 'tr' || lang === 'pl') {

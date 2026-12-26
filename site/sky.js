@@ -1129,6 +1129,15 @@
     const x = 530 + random()*1370;
     return [x, 746 - (x-530)*.135 + random()*77, random()*TAU];
   });
+  // Light New Year snowfall behind the text. The snow on the buttons is in snow.js.
+  const flurry = root.classList.contains('winter')
+    ? Array.from({length:76}, () => [random(), random(), random(), random()*TAU]) : [];
+  if(flurry.length) {
+    // Loaded in season only, so the rest of the year costs nothing. The build stamps the address.
+    const script = document.createElement('script');
+    script.src = document.querySelector('[data-snow]').dataset.snow;
+    document.head.append(script);
+  }
   const pointer = { x:-1000, y:-1000 };
   const track = e => {
     const b = hero.getBoundingClientRect();
@@ -1205,6 +1214,17 @@
       ctx.fillStyle='#183149'; ctx.fill(); ctx.restore();
     }
   }
+  function snowfall(t) {
+    const count = Math.min(flurry.length, Math.round(width/13)), across = width+30, down = height+20;
+    for(const [a,b,size,phase] of flurry.slice(0,count)) {
+      const x = (a*across + t*(5+9*size) + 13*Math.sin(t*.6+phase)+across)%across-15;
+      const y = (b*down + t*(17+25*size))%down-10;
+      const text = x>copyBox.left && x<copyBox.right && y>copyBox.top && y<copyBox.bottom;
+      const r = .9+1.7*size, alpha = (text?.3:.92)*clamp((height-y)/110);
+      if(!dark()) dot(x+.5,y+.8,r+.4,'#7d9cb8',alpha*.6); // white alone is lost on the day sky
+      dot(x,y,r,'#ffffff',alpha);
+    }
+  }
   let visible=false, frameId=0, previous=0, elapsed=0, nightTime=0;
   function draw(now) {
     if(now-previous>=32) {
@@ -1213,6 +1233,7 @@
       ctx.clearRect(0,0,width,height);
       if(dark()) { nightTime+=dt; night(nightTime); }
       else { nightTime=0; swifts(elapsed); }
+      snowfall(elapsed);
       const blink=Math.pow(.5+.5*Math.cos(elapsed*3.25),9);
       dot(X(1495),Y(191),Math.max(4,scale*9),'#ff582d',blink*.35);
       dot(X(1495),Y(191),Math.max(1.8,scale*2.8),'#ffde90',blink);
