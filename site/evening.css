@@ -35,15 +35,16 @@
 .topbar.over-sky { background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
 
 @media(prefers-reduced-motion:no-preference) and (min-height:540px) {
-  .js .evening { --travel:135svh; background:#0a1a31; }
+  /* A hero taller than the window is held with its top cut off. --cut is that hidden part. */
+  .js .evening { --travel:135svh; --cut:max(0px,calc(var(--hero-h,100svh) - 100svh)); background:#0a1a31; }
   .js .evening::after { content:""; display:block; height:var(--travel); }
   .js .evening .hero {
-    position:sticky; top:min(0px,calc(100svh - var(--hero-h,100svh)));
+    position:sticky; top:calc(0px - var(--cut));
     min-height:max(100svh,clamp(605px,48vw,980px));
   }
   .js .evening > .evening__line { display:none; }
   .hero > .evening__line {
-    position:absolute; z-index:1; top:clamp(120px,21svh,230px); inset-inline-start:var(--edge);
+    position:absolute; z-index:1; top:calc(var(--cut) + clamp(120px,21svh,230px)); inset-inline-start:var(--edge);
     width:min(50vw,820px); max-width:none; margin:0; padding:0; color:#fff3de; pointer-events:none;
     font-size:clamp(40px,5.5vw,96px); line-height:1.03;
   }
@@ -60,7 +61,7 @@
   @media(max-width:760px) {
     .js .evening { --travel:110svh; }
     .js .evening .hero { min-height:100svh; }
-    .hero > .evening__line { width:auto; inset-inline:var(--edge); top:112px; font-size:clamp(38px,12.4vw,72px); }
+    .hero > .evening__line { width:auto; inset-inline:var(--edge); top:calc(var(--cut) + 112px); font-size:clamp(38px,12.4vw,72px); }
   }
 }
 /* Sticky needs a page that does not become its own scroll box. */

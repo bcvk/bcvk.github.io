@@ -1140,14 +1140,21 @@
     document.head.append(script);
   }
   // The evening scene waits for the page to load, so it never competes with the first screen.
+  // Someone who scrolls sooner gets it at once, because the hero is already held in place.
   // It shares this drawing loop through hero.scene = { night: 0 to 1, paint(ctx, X, Y, scale, rtl) }.
+  let asked = false;
   const evening = () => {
+    if(asked) return;
+    asked = true; removeEventListener('scroll',evening);
     const script = document.createElement('script');
     script.src = hero.parentElement.dataset.evening;
     document.head.append(script);
   };
-  if(document.readyState === 'complete') evening();
-  else addEventListener('load',() => setTimeout(evening,60),{once:true});
+  if(document.readyState === 'complete' || scrollY > 0) evening();
+  else {
+    addEventListener('scroll',evening,{passive:true});
+    addEventListener('load',() => setTimeout(evening,60),{once:true});
+  }
   const pointer = { x:-1000, y:-1000 };
   const track = e => {
     const b = hero.getBoundingClientRect();

@@ -82,9 +82,9 @@
   }
   function header() {
     const bar = topbar.offsetHeight / 2;
-    const overHero = roomy.matches && dusk > .3 && place > 0 && hero.getBoundingClientRect().bottom > bar + 34;
+    const overHero = roomy.matches && place > 0 && hero.getBoundingClientRect().bottom > bar + 34;
     topbar.classList.toggle('over-sky', overHero);
-    topbar.classList.toggle('over-night', overHero || closing.getBoundingClientRect().top < bar);
+    topbar.classList.toggle('over-night', overHero && dusk > .3 || closing.getBoundingClientRect().top < bar);
   }
   function aim() {
     lineBox = { left: line.offsetLeft - 12, right: line.offsetLeft + line.offsetWidth + 12, top: line.offsetTop - 8, bottom: line.offsetTop + line.offsetHeight + 12 };
