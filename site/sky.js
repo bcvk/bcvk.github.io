@@ -685,12 +685,18 @@
 
   const glider = $('.post-plane');
   const contactTitle = $('#contact-title');
-  const postFlight = paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift,progress) => {
-    // Keep the smaller loops visible, then open the wings on final approach.
-    const routeSize = 1 - .48*clamp((1-progress)*10);
-    const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
-    glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+size+') translate(-324 -47)');
-  },false,contactImpacts());
+  let postFlight;
+  // Preparing this flight measures the contact section, so it waits until app.js has laid that section out.
+  if (root.classList.contains('later')) document.addEventListener('laidout',preparePost,{once:true});
+  else preparePost();
+  function preparePost() {
+    postFlight = paperFlight(mailFlight,$('#mailpath'),$('#mailwake use'),(point,angle,lift,progress) => {
+      // Keep the smaller loops visible, then open the wings on final approach.
+      const routeSize = 1 - .48*clamp((1-progress)*10);
+      const size = mailFlight.classList.contains('loose') ? routeSize + lift*(1.12-routeSize) : routeSize;
+      glider.setAttribute('transform','translate('+point.x+' '+point.y+') rotate('+(angle+35+lift*9)+') scale('+size+') translate(-324 -47)');
+    },false,contactImpacts());
+  }
 
   function contactImpacts() {
     if (!contactTitle.animate) return;

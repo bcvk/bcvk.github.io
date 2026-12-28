@@ -254,3 +254,11 @@ form.composer:before{content:'';height:7px;position:absolute;inset:0 0 auto;back
  .desk-switch button{font-size:12px}
  .board .seg button,.board__pause{font-size:11px;padding-inline:6px}
 }
+/* On a plain visit the first layout skips the lower sections. app.js lays them out one at a time once the page
+   is idle. --about is the usual height of the content, so the page keeps its length when the real one arrives. */
+@supports(contain-intrinsic-height:auto 1px){
+ .later :is(#work,#demo,#path,#now,#faq,.closing){content-visibility:auto;contain-intrinsic-height:auto var(--about)}
+}
+#work{--about:1100px}#demo{--about:750px}#path{--about:930px}#now{--about:1780px}#faq{--about:514px}.closing{--about:1060px}
+@media(min-width:700px){#work{--about:1440px}#demo{--about:680px}#path{--about:936px}#now{--about:1555px}#faq{--about:445px}.closing{--about:1030px}}
+@media(min-width:960px){#work{--about:700px}#demo{--about:805px}#path{--about:720px}#now{--about:870px}#faq{--about:460px}.closing{--about:700px}}

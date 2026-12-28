@@ -1103,23 +1103,50 @@
   /* -------------------------------------------- scroll: bar, nav, header */
   const bar = $('.progress span'), topbar = $('.topbar');
   const navLinks = $$('.nav a');
-  const sections = navLinks.map((a) => $(a.getAttribute('href')));
+  // Contact is measured by its wrapper, because asking for its own box would lay out the whole wrapper.
+  const sections = navLinks.map((a) => { const s = $(a.getAttribute('href')); return s && s.closest('.closing') || s; });
   let ticking = false;
   function onScroll() {
     ticking = false;
-    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-    bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+    const y = scrollY;
+    let part = 0, current = -1;
+    // At the very top the answers are known. Measuring here made the page lay itself out once more while it opened.
+    if (y > 0) {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      part = max > 0 ? y / max : 0;
+      sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * 0.4) current = i; });
+    }
+    bar.style.transform = `scaleX(${part})`;
     topbar.classList.toggle('is-stuck', y > 8);
-    let current = -1;
-    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * 0.4) current = i; });
     navLinks.forEach((a, i) => a.classList.toggle('is-active', i === current));
   }
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+
+  // Laying out the whole page at once froze slow phones for most of a second. On a plain visit boot.js sets
+  // .later, studio.css skips the lower sections, and they are laid out here one at a time while the page is idle.
+  const skipped = $$('.later :is(#work,#demo,#path,#now,#faq,.closing)');
+  const layAll = () => {
+    if (!root.classList.contains('later')) return;
+    skipped.length = 0; root.classList.remove('later');
+    document.dispatchEvent(new Event('laidout')); // sky.js prepares the contact flight then
+  };
+  const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1000 }) : setTimeout(fn, 90));
+  const layNext = () => {
+    const section = skipped.shift();
+    if (!section) { layAll(); return; }
+    section.style.contentVisibility = 'visible';
+    // The next frame does the work of this step, so the step after it is asked for from there.
+    requestAnimationFrame(() => whenIdle(layNext));
+  };
+  if (scrollY > 0) layAll();
+  else if (document.readyState === 'complete') whenIdle(layNext);
+  else addEventListener('load', () => setTimeout(whenIdle, 400, layNext), { once: true });
 
   // Sections below can still grow while a smooth scroll runs (the map, the song list, fonts),
   // which used to leave mobile jumps short. Scroll, then correct once the page has settled.
   function goTo(hash) {
     const el = $(hash); if (!el) return;
+    layAll();
     const smooth = !reduced.matches;
     el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     if (history.replaceState && location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);

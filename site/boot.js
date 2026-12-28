@@ -78,6 +78,10 @@
     // New Year snow, 15 December to 7 January. Set before the first paint so nothing shifts.
     var today = new Date(), day = (today.getMonth() + 1) * 100 + today.getDate();
     if (day >= 1215 || day <= 107) root.classList.add('winter');
+    // A plain visit starts at the top, so the lower sections can be laid out later (studio.css, app.js).
+    // A link to a section, a reload or a step back needs their exact place from the start.
+    var visit = performance.getEntriesByType('navigation')[0];
+    if (!location.hash && visit && visit.type === 'navigate') root.classList.add('later');
   }
   // Keep less common extended characters available via the CSS fallback.
   if (lang === 'tr' || lang === 'pl') {
