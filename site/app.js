@@ -1138,6 +1138,7 @@
     // The next frame does the work of this step, so the step after it is asked for from there.
     requestAnimationFrame(() => whenIdle(layNext));
   };
+  lazyWhenNear($('.closing'), layAll); // someone who scrolls straight down finds the contact plane ready
   if (scrollY > 0) layAll();
   else if (document.readyState === 'complete') whenIdle(layNext);
   else addEventListener('load', () => setTimeout(whenIdle, 400, layNext), { once: true });
