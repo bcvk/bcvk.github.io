@@ -67,12 +67,14 @@
 @supports (overflow:clip) { .home-page { overflow-x:clip; } }
 
 .closing {
-  position:relative; isolation:isolate; margin-top:clamp(84px,9vw,150px); padding-bottom:33vw;
+  position:relative; isolation:isolate; margin-top:clamp(84px,9vw,150px);
+  /* The houses stay in view while a note is being written. The lowest hedges are cut off. */
+  --tall:42.95vw; --sink:3.4vw; padding-bottom:min(29.6vw,55svh);
   color:var(--ink); background:#08182c; border-radius:34px 34px 0 0;
 }
-.closing__city { position:absolute; z-index:-1; inset:auto 0 0; height:42.95vw; overflow:clip; --print:none; }
+.closing__city { position:absolute; z-index:-1; inset:auto 0 0; height:calc(var(--tall) - var(--sink)); overflow:clip; --print:none; }
+.closing__city :is(.skyline,canvas) { position:absolute; inset:auto 0 calc(0px - var(--sink)); width:100%; height:var(--tall); }
 .closing__city .skyline { mask-image:linear-gradient(transparent,#000 24%); }
-.closing__city canvas { position:absolute; inset:0; width:100%; height:100%; }
 :root:not([data-theme="dark"]) .closing .composer {
   --paper:#fbf8f0; --paper-2:#fffdf7; --ink:#10243b; --ink-2:#415061; --line:#d7d4c9;
   --blue:#225582; --blue-ink:#fff; --accent:#e84d1a; color:var(--ink); color-scheme:light;
@@ -82,5 +84,5 @@
   margin-top:0; border-top:0; color:var(--ink-2);
   background:#071528; box-shadow:0 0 0 100vmax #071528; clip-path:inset(0 -100vmax);
 }
-@media(max-width:1120px) { .closing__city { height:52.4vw; } .closing { padding-bottom:41vw; } }
-@media(max-width:760px) { .closing__city { height:72vw; } .closing { padding-bottom:66vw; } }
+@media(max-width:1120px) { .closing { --tall:52.4vw; padding-bottom:min(37vw,55svh); } }
+@media(max-width:760px) { .closing { --tall:72vw; padding-bottom:62vw; } }

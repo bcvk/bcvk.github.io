@@ -166,7 +166,7 @@
     near.disconnect(); city.classList.add('is-near');
     new ResizeObserver(() => {
       const ratio = Math.min(devicePixelRatio || 1, 1.75);
-      wide = city.clientWidth; high = city.clientHeight;
+      wide = art.clientWidth; high = art.clientHeight;
       canvas.width = Math.round(wide * ratio); canvas.height = Math.round(high * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       drawCity(); wake();
