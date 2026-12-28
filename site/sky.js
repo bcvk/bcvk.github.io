@@ -21,6 +21,7 @@
   function fit() {
     const base = hero.getBoundingClientRect(), art = sky.getBoundingClientRect();
     width = base.width; height = base.height;
+    hero.parentElement.style.setProperty('--hero-h',height+'px');
     flight.style.setProperty('--title-top',nameTitle.getBoundingClientRect().top-base.top+'px');
     const hello=$('.greeting').getBoundingClientRect(), buttons=$('.hero__actions').getBoundingClientRect();
     copyBox = {left:hello.left-15,right:hello.right+15,top:hello.top-base.top-10,bottom:buttons.bottom-base.top+12};
@@ -1138,6 +1139,15 @@
     script.src = document.querySelector('[data-snow]').dataset.snow;
     document.head.append(script);
   }
+  // The evening scene waits for the page to load, so it never competes with the first screen.
+  // It shares this drawing loop through hero.scene = { night: 0 to 1, paint(ctx, X, Y, scale, rtl) }.
+  const evening = () => {
+    const script = document.createElement('script');
+    script.src = hero.parentElement.dataset.evening;
+    document.head.append(script);
+  };
+  if(document.readyState === 'complete') evening();
+  else addEventListener('load',() => setTimeout(evening,60),{once:true});
   const pointer = { x:-1000, y:-1000 };
   const track = e => {
     const b = hero.getBoundingClientRect();
@@ -1148,8 +1158,9 @@
   hero.addEventListener('pointerdown',track,{passive:true});
   hero.addEventListener('pointerleave',leave);
   hero.addEventListener('pointercancel',leave);
+  let veil = 1; // how much of the night or day sky shows while one turns into the other
   function dot(x,y,r,fill,alpha) {
-    ctx.globalAlpha = clamp(alpha); ctx.fillStyle=fill; ctx.beginPath();
+    ctx.globalAlpha = clamp(alpha)*veil; ctx.fillStyle=fill; ctx.beginPath();
     ctx.arc(x,y,r,0,TAU); ctx.fill();
   }
   function twinkle(x,y,size,alpha) {
@@ -1158,12 +1169,14 @@
     ctx.moveTo(x,y-size*2.5); ctx.lineTo(x,y+size*2.5);
     ctx.lineWidth=.95; ctx.strokeStyle='#ffe7b0'; ctx.stroke();
   }
+  const textBox = () => hero.scene?.box || copyBox;
   function night(t) {
+    const words = textBox();
     const reach = Math.min(156,width*.19);
     const chain = [];
     for(const [a,b,phase,weight] of stars) {
       const x = width*a, y = b*Y(510);
-      if (x>copyBox.left && x<copyBox.right && y>copyBox.top && y<copyBox.bottom) continue;
+      if (x>words.left && x<words.right && y>words.top && y<words.bottom) continue;
       if (Math.hypot(x-X(1369), y-Y(409))<155*scale) continue;
       const d = Math.hypot(x-pointer.x,y-pointer.y);
       const focus = clamp(1-d/reach);
@@ -1174,11 +1187,11 @@
     }
     let px=pointer.x, py=pointer.y;
     for(const [x,y,d] of chain.sort((a,b)=>a[2]-b[2]).slice(0,5)) {
-      ctx.strokeStyle='#ffdfa3'; ctx.globalAlpha=.62*(1-d/reach);
+      ctx.strokeStyle='#ffdfa3'; ctx.globalAlpha=.62*(1-d/reach)*veil;
       ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(x,y); ctx.stroke();
       px=x; py=y;
     }
-    for(const [x,y,p] of lights) {
+    if(dark()) for(const [x,y,p] of lights) {
       const glow = Math.pow(.5+.5*Math.sin(t*1.4+p),4);
       if(glow<.03) continue;
       dot(X(x),Y(y),3*scale,'#ffa359',glow*.32);
@@ -1190,7 +1203,7 @@
       const tx=x+(rtl?-1:1)*190*scale, ty=y-66*scale;
       const tail=ctx.createLinearGradient(tx,ty,x,y);
       tail.addColorStop(0,'#ffe8c200'); tail.addColorStop(1,'#fff6cf');
-      ctx.globalAlpha=Math.sin(u*Math.PI); ctx.lineWidth=1.8;
+      ctx.globalAlpha=Math.sin(u*Math.PI)*veil; ctx.lineWidth=1.8;
       ctx.strokeStyle=tail; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(x,y); ctx.stroke();
       twinkle(x,y,2.3,ctx.globalAlpha);
     }
@@ -1203,7 +1216,7 @@
       const x=X(1980-u*1180+42*i), y=Y(263+82*Math.sin(5*u+i*.24)+i%3*23);
       const size=scale*(.75+.27*(i%3));
       const flap=Math.sin(t*9.5+i*2)*(.6+.4*Math.cos(t*1.8+i));
-      ctx.save(); ctx.globalAlpha=.9*clamp((.85-u)*8); ctx.translate(x,y);
+      ctx.save(); ctx.globalAlpha=.9*clamp((.85-u)*8)*veil; ctx.translate(x,y);
       ctx.rotate(-.22*Math.cos(5*u)+flap*.16); ctx.scale(size,size);
       ctx.beginPath(); ctx.moveTo(-14,-4+flap*8);
       ctx.quadraticCurveTo(-6,-5+flap*4,0,0);
@@ -1215,13 +1228,14 @@
     }
   }
   function snowfall(t) {
+    const words = textBox();
     const count = Math.min(flurry.length, Math.round(width/13)), across = width+30, down = height+20;
     for(const [a,b,size,phase] of flurry.slice(0,count)) {
       const x = (a*across + t*(5+9*size) + 13*Math.sin(t*.6+phase)+across)%across-15;
       const y = (b*down + t*(17+25*size))%down-10;
-      const text = x>copyBox.left && x<copyBox.right && y>copyBox.top && y<copyBox.bottom;
+      const text = x>words.left && x<words.right && y>words.top && y<words.bottom;
       const r = .9+1.7*size, alpha = (text?.3:.92)*clamp((height-y)/110);
-      if(!dark()) dot(x+.5,y+.8,r+.4,'#7d9cb8',alpha*.6); // white alone is lost on the day sky
+      if(!dark() && !(hero.scene?.night>.5)) dot(x+.5,y+.8,r+.4,'#7d9cb8',alpha*.6); // white alone is lost on the day sky
       dot(x,y,r,'#ffffff',alpha);
     }
   }
@@ -1231,8 +1245,12 @@
       const dt = Math.min(.08,(now-previous)/1000);
       elapsed+=dt; previous=now;
       ctx.clearRect(0,0,width,height);
-      if(dark()) { nightTime+=dt; night(nightTime); }
-      else { nightTime=0; swifts(elapsed); }
+      const moon = hero.scene ? hero.scene.night : +dark();
+      if(moon<1) { veil=1-moon; swifts(elapsed); }
+      if(moon>0) { veil=moon; nightTime+=dt; night(nightTime); }
+      else nightTime=0;
+      veil=1;
+      hero.scene?.paint(ctx,X,Y,scale,rtl);
       snowfall(elapsed);
       const blink=Math.pow(.5+.5*Math.cos(elapsed*3.25),9);
       dot(X(1495),Y(191),Math.max(4,scale*9),'#ff582d',blink*.35);

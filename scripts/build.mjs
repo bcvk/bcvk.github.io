@@ -102,7 +102,7 @@ function minifyJs(js) {
 // The hero canvas and flight path depend on motion.css for their layout.
 // Ship home styles together so they arrive in order, without a partially styled hero.
 const projectStyles = ['styles.css', 'ankara.css'];
-const homeStyles = [...projectStyles, 'motion.css', 'studio.css'];
+const homeStyles = [...projectStyles, 'motion.css', 'studio.css', 'evening.css'];
 const fontManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/home-fonts.json'), 'utf8'));
 // Keep the original face descriptors, including stretch and variable weights.
 // Disjoint ranges avoid downloading the full face for the same characters.
