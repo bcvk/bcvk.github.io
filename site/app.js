@@ -1145,7 +1145,7 @@
 
   // Content above a section can still arrive after a jump (the simulation, the App Store card, the song), which
   // left phones up to 350px short. Correct once the scroll has stopped, then hold the section in place while the
-  // rest arrives. The first touch, wheel or key lets go, so nobody is pulled back.
+  // rest arrives. The first touch, wheel, key or other scroll lets go, so nobody is pulled back.
   let letGo = () => {};
   function hold(el) {
     letGo();
@@ -1154,7 +1154,8 @@
       const below = root.scrollHeight - innerHeight - scrollY; // the page may end before the section reaches its place
       return Math.abs(Math.max(-scrollY, Math.min(top, below))) > 6;
     };
-    let last = null, arrived = false, timer;
+    const main = $('main');
+    let last = null, arrived = false, timer, tall = main.offsetHeight;
     const check = () => {
       const top = Math.round(el.getBoundingClientRect().top), still = top === last;
       last = top;
@@ -1163,7 +1164,12 @@
       timer = setTimeout(check, 120);
     };
     // Runs after layout and before paint, so the correction is never seen.
-    const watch = new ResizeObserver(() => { if (arrived && away()) el.scrollIntoView({ behavior: 'instant', block: 'start' }); });
+    const watch = new ResizeObserver(() => {
+      tall = main.offsetHeight;
+      if (arrived && away()) el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    });
+    // The iPhone status bar, screen readers and scroll bars can move the page without any of the signs below.
+    const drifted = () => { if (arrived && main.offsetHeight === tall && away()) letGo(); };
     const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
     const end = setTimeout(() => letGo(), 12000);
     const moved = () => {
@@ -1173,10 +1179,12 @@
     letGo = () => {
       clearTimeout(timer); clearTimeout(end); watch.disconnect();
       signs.forEach((type) => removeEventListener(type, moved, true));
+      removeEventListener('scroll', drifted);
       letGo = () => {};
     };
     signs.forEach((type) => addEventListener(type, moved, { capture: true, passive: true }));
-    watch.observe($('main'));
+    addEventListener('scroll', drifted, { passive: true });
+    watch.observe(main);
     timer = setTimeout(check, reduced.matches ? 60 : 350);
   }
   function goTo(hash) {
