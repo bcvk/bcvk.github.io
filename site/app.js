@@ -1143,23 +1143,53 @@
   else if (document.readyState === 'complete') whenIdle(layNext);
   else addEventListener('load', () => setTimeout(whenIdle, 400, layNext), { once: true });
 
-  // Sections below can still grow while a smooth scroll runs (the map, the song list, fonts),
-  // which used to leave mobile jumps short. Scroll, then correct once the page has settled.
+  // Content above a section can still arrive after a jump (the simulation, the App Store card, the song), which
+  // left phones up to 350px short. Correct once the scroll has stopped, then hold the section in place while the
+  // rest arrives. The first touch, wheel or key lets go, so nobody is pulled back.
+  let letGo = () => {};
+  function hold(el) {
+    letGo();
+    const away = () => {
+      const top = el.getBoundingClientRect().top - (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+      const below = root.scrollHeight - innerHeight - scrollY; // the page may end before the section reaches its place
+      return Math.abs(Math.max(-scrollY, Math.min(top, below))) > 6;
+    };
+    let last = null, arrived = false, timer;
+    const check = () => {
+      const top = Math.round(el.getBoundingClientRect().top), still = top === last;
+      last = top;
+      if (still && !away()) { arrived = true; return; }
+      if (still) el.scrollIntoView({ block: 'start' });
+      timer = setTimeout(check, 120);
+    };
+    // Runs after layout and before paint, so the correction is never seen.
+    const watch = new ResizeObserver(() => { if (arrived && away()) el.scrollIntoView({ behavior: 'instant', block: 'start' }); });
+    const signs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const end = setTimeout(() => letGo(), 12000);
+    const moved = () => {
+      if (!arrived) scrollTo({ top: scrollY, behavior: 'instant' }); // a scroll that is still running would win over the visitor's
+      letGo();
+    };
+    letGo = () => {
+      clearTimeout(timer); clearTimeout(end); watch.disconnect();
+      signs.forEach((type) => removeEventListener(type, moved, true));
+      letGo = () => {};
+    };
+    signs.forEach((type) => addEventListener(type, moved, { capture: true, passive: true }));
+    watch.observe($('main'));
+    timer = setTimeout(check, reduced.matches ? 60 : 350);
+  }
   function goTo(hash) {
     const el = $(hash); if (!el) return;
     layAll();
     const smooth = !reduced.matches;
     el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
     if (history.replaceState && location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
-    let last = -1, still = 0;
-    const check = () => {
-      const top = Math.round(el.getBoundingClientRect().top);
-      const want = parseInt(getComputedStyle(root).scrollPaddingTop, 10) || 0;
-      if (Math.abs(top - want) > 6 && top === last) { el.scrollIntoView({ behavior: 'auto', block: 'start' }); return; }
-      still = top === last ? still + 1 : 0; last = top;
-      if (still < 3) setTimeout(check, 120);
-    };
-    setTimeout(check, smooth ? 350 : 60);
+    hold(el);
+  }
+  if (root.classList.contains('linked')) {
+    const linked = document.getElementById(location.hash.slice(1));
+    if (linked && linked.closest('main') && !P.some((x) => x.id === linked.id)) hold(linked);
   }
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href^="#"]');

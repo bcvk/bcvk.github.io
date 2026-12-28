@@ -81,7 +81,13 @@
     // A plain visit starts at the top, so the lower sections can be laid out later (studio.css, app.js).
     // A link to a section, a reload or a step back needs their exact place from the start.
     var visit = performance.getEntriesByType('navigation')[0];
-    if (!location.hash && visit && visit.type === 'navigate') root.classList.add('later');
+    if (visit && visit.type === 'navigate') {
+      root.classList.add(location.hash ? 'linked' : 'later');
+      // app.js keeps the linked section in place while the page fills in, unless the visitor has already moved.
+      if (location.hash) ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (type) {
+        addEventListener(type, function () { root.classList.remove('linked'); }, { once: true, passive: true });
+      });
+    }
   }
   // Keep less common extended characters available via the CSS fallback.
   if (lang === 'tr' || lang === 'pl') {
