@@ -1,4 +1,5 @@
 /* One city, two lights. While the first screen is held, day turns into evening over Ankara.
+   In the night theme the city falls asleep first. Both ways its windows come on, one by one.
    At the end of the page the same city is awake, and writing a note turns its windows on.
    Without motion, or on a very low screen, the hero stays as it is and the line is plain text. */
 .evening { position:relative; }
@@ -20,6 +21,9 @@
     .plate--night, .closing__city.is-near { --print:image-set(url(/assets/art/ankara-night-mobile.avif) type("image/avif"),url(/assets/art/ankara-night.webp) type("image/webp")); }
   }
 }
+/* The night theme already shows the night print, so its plate is only the dark of a sleeping city. */
+:root[data-theme="dark"] .plate { --print:none; --haze:transparent; }
+:root[data-theme="dark"] .plate--night { background:linear-gradient(#04101f00 40%,#04101fa6 66%,#04101fcc 100%); }
 /* Evening ink printed over the day. Mixing the two prints directly turns the sky grey. */
 .plate--day::after {
   content:""; position:absolute; inset:0; mix-blend-mode:multiply; opacity:var(--glow,0);
@@ -36,7 +40,10 @@
 
 @media(prefers-reduced-motion:no-preference) and (min-height:540px) {
   /* A hero taller than the window is held with its top cut off. --cut is that hidden part. */
-  .js .evening { --travel:135svh; --cut:max(0px,calc(var(--hero-h,100svh) - 100svh)); background:#0a1a31; }
+  .js .evening { --travel:135svh; --cut:max(0px,calc(var(--hero-h,100svh) - 100svh)); }
+  /* Shows under the hedges when a phone hides its address bar, so it takes their colour. */
+  .js .evening { background:#101f35; }
+  .js[data-theme="dark"] .evening { background:#06142a; }
   .js .evening::after { content:""; display:block; height:var(--travel); }
   .js .evening .hero {
     position:sticky; top:calc(0px - var(--cut));
@@ -60,6 +67,7 @@
   @media(max-width:1120px) { .hero > .evening__line { width:62vw; } }
   @media(max-width:760px) {
     .js .evening { --travel:110svh; }
+    :root[data-theme="dark"] .plate--night { background:linear-gradient(#04101f00 79%,#04101fa6 90%,#04101fcc 100%); }
     .js .evening .hero { min-height:100svh; }
     .hero > .evening__line { width:auto; inset-inline:var(--edge); top:calc(var(--cut) + 112px); font-size:clamp(38px,12.4vw,72px); }
   }

@@ -24,7 +24,8 @@
     c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   }
   // The print has its lights on. A window that is still off gets dark glass drawn over it.
-  function windows(ctx, X, Y, scale, rtl, night, lit) {
+  // The glow is separate, because the lights in the print already have some of their own.
+  function windows(ctx, X, Y, scale, rtl, night, lit, glow = lit) {
     panes.forEach(([x, y, w, h], i) => {
       const on = lit(i), edge = 1.2 * scale;
       const left = X(rtl ? x + w : x), top = Y(y), wide = w * scale, high = h * scale;
@@ -32,9 +33,10 @@
         ctx.globalAlpha = (1 - on) * night; ctx.fillStyle = '#132542';
         ctx.fillRect(left - edge, top - edge, wide + 2 * edge, high + 2 * edge);
       }
-      if (on <= 0) return;
-      const flash = 4 * on * (1 - on), size = (Math.max(w, h) * 2.4 + 9) * scale * (1 + flash * .9);
-      ctx.globalAlpha = night * on * (.42 + .5 * flash);
+      const warm = glow(i);
+      if (warm <= 0) return;
+      const flash = 4 * warm * (1 - warm), size = (Math.max(w, h) * 2.4 + 9) * scale * (1 + flash * .9);
+      ctx.globalAlpha = night * warm * (.42 + .5 * flash);
       ctx.drawImage(halo, left + wide / 2 - size / 2, top + high / 2 - size / 2, size, size);
     });
     ctx.globalAlpha = 1;
@@ -48,13 +50,16 @@
   };
   const day = plate('day'), nightfall = plate('night');
   const show = (el, n) => { el.style.opacity = n; el.style.visibility = n > 0 ? 'visible' : ''; };
-  let lineBox = null, words = [], place = -1, goal = 0, frame = 0, before = 0, lights = 0, dusk = 0;
+  let lineBox = null, words = [], place = -1, goal = 0, frame = 0, before = 0, lights = 0, asleep = 0, dusk = 0;
   const scene = {
-    night: 0, box: null,
+    night: 0, awake: 1, box: null,
     paint(ctx, X, Y, scale, rtl) {
-      if (dark() || scene.night <= 0) return;
-      const last = panes.length;
-      windows(ctx, X, Y, scale, rtl, scene.night, i => clamp((lights * (last + 14) - rank[i]) / 14));
+      if (scene.night <= 0 || dark() && !asleep) return;
+      const all = panes.length, sweep = (n, place) => clamp((n * (all + 14) - place) / 14);
+      const on = i => sweep(lights, rank[i]);
+      // At night the lights that come on last are the first to go out.
+      const lit = dark() ? i => Math.max(on(i), 1 - sweep(asleep, all - 1 - rank[i])) : on;
+      windows(ctx, X, Y, scale, rtl, scene.night, lit, on);
     }
   };
   function apply(p) {
@@ -64,14 +69,15 @@
     hero.classList.toggle('is-gone', leave >= 1);
     // Stars keep clear of the text that is on the sky right now.
     scene.box = leave >= 1 ? lineBox : null;
+    lights = clamp((p - .5) / .36);
     if (dark()) {
-      // The night theme starts at night, so the page moves on to first light instead.
-      const dawn = part(p, .16, .62);
-      scene.night = 1 - dawn; lights = 1; dusk = 1;
-      day.style.setProperty('--glow', 1); show(day, dawn); show(nightfall, 0);
+      // The night theme starts at night. The city falls asleep, and then its lights come back.
+      asleep = part(p, .08, .4); dusk = 1;
+      scene.night = 1; scene.awake = 1 - asleep * (1 - part(lights, 0, 1));
+      show(day, 0); show(nightfall, 1 - scene.awake);
     } else {
       const glow = part(p, .12, .42);
-      scene.night = part(p, .38, .64); lights = clamp((p - .5) / .36); dusk = glow;
+      scene.night = part(p, .38, .64); scene.awake = 1; asleep = 0; dusk = glow;
       day.style.setProperty('--glow', glow.toFixed(3)); show(day, p > 0 ? 1 : 0); show(nightfall, scene.night);
     }
     words.forEach((word, i) => {

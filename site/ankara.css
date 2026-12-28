@@ -96,6 +96,9 @@
 .local-time .clock__city { display:inline; }
 .section { padding-top:clamp(65px,7vw,110px); }
 .section__title, .contact__title, .pi-page h1, .pp-page h1 { font:510 clamp(40px,4.2vw,68px)/1.08 var(--serif); letter-spacing:-.035em; animation:none; }
+/* Section titles are sentences now, so they wrap. Marks above and below need room, and Japanese breaks between phrases. */
+:root:is(:lang(ar),:lang(hi),:lang(ja),:lang(ko),:lang(zh)) .section__title { line-height:1.28; letter-spacing:0; }
+:root:lang(ja) :is(.section__title,.evening__line) { word-break:auto-phrase; }
 .projects { padding-top:clamp(44px,4.4vw,72px); }
 .projects__head { align-items:center; margin-bottom:30px; }
 .projects__head h2,.projects__head .filters { margin:0; }

@@ -1,6 +1,6 @@
 /* Interactive sections */
 :is(#demo,#path,#contact){scroll-margin-top:-32px}
-:is(#demo,#path) .section__title:after{content:'.';color:var(--accent)}
+:is(#work,#demo,#path) .section__title:after{content:'.';color:var(--accent)}
 :is(#demo,#path) .section__lede{max-width:75ch;margin:10px 0 28px;line-height:1.55}
 .tool-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .board,.path__panel,form.composer{box-shadow:0 16px 34px -22px #13263c3b; border-radius:22px;overflow:hidden}

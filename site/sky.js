@@ -1141,7 +1141,7 @@
   }
   // The evening scene waits for the page to load, so it never competes with the first screen.
   // Someone who scrolls sooner gets it at once, because the hero is already held in place.
-  // It shares this drawing loop through hero.scene = { night: 0 to 1, paint(ctx, X, Y, scale, rtl) }.
+  // It shares this drawing loop through hero.scene = { night, awake: 0 to 1, paint(ctx, X, Y, scale, rtl) }.
   let asked = false;
   const evening = () => {
     if(asked) return;
@@ -1199,7 +1199,7 @@
       px=x; py=y;
     }
     if(dark()) for(const [x,y,p] of lights) {
-      const glow = Math.pow(.5+.5*Math.sin(t*1.4+p),4);
+      const glow = Math.pow(.5+.5*Math.sin(t*1.4+p),4)*(hero.scene?.awake ?? 1);
       if(glow<.03) continue;
       dot(X(x),Y(y),3*scale,'#ffa359',glow*.32);
       dot(X(x),Y(y),Math.max(.6,scale*1.2),'#ffefa7',glow);
